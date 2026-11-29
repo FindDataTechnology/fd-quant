@@ -82,6 +82,7 @@ def record_decision(
     target_weights: Optional[Mapping[str, Any]] = None,
     evidence: Optional[Sequence[str]] = None,
     series_ref: Optional[Mapping[str, Any]] = None,
+    thesis: Optional[str] = None,
     revises: Optional[str] = None,
     now: Optional[str] = None,
 ) -> dict:
@@ -102,6 +103,10 @@ def record_decision(
     算一次账"的屏障，重复记录会静默污染胜率与平均 alpha。修订：传 revises=<既有 decision_id>
     发一条**新记录**（created=true、revises 指回、revision_seq 递增），被修订记录逐字不改；
     修订必须指向同键的当前 tip（链是线性的），内容与 tip 逐字相同则幂等返回 tip。
+
+    论点标识（measure-hit-rate-by-thesis）：可选 `thesis` 是**不透明短标识**（如
+    `semiconductor-chain-retreat`），表示该决策所属论点，**不进幂等键**；命中率聚合据此
+    把"同一句判断打在多标的上"算 1 注。缺省 null。
 
     组合形态（add-portfolio-intent-contract）：`record_kind="portfolio"` + `portfolio_key`
     （该期组合的稳定键），此时**不传 symbol**、payload 是 `PortfolioIntent`；单票仍传
@@ -163,7 +168,7 @@ def record_decision(
         caller=caller, as_of=as_of, symbol=symbol, pack=pack, skill=skill,
         payload=payload, record_kind=record_kind, portfolio_key=portfolio_key,
         target_weights=target_weights, evidence=evidence, series_ref=series_ref,
-        revises=revises, now=now,
+        thesis=thesis, revises=revises, now=now,
     )
     # 组合意图的出处必须「可解析」（spec `portfolio-intent-contract`「出处必填且可解析」）。
     # 这里**只报事实、不拦落账**：意图本身可以先进账（它有自己的幂等与修订语义），

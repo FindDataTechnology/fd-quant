@@ -125,3 +125,14 @@ def test_no_thesis_falls_back_to_symbol_dedup(store):
     row = _stats(store)
     assert row["independent_theses"] == 0
     assert row["independent_bets"] == 2
+
+
+def test_record_decision_tool_accepts_thesis(tmp_path):
+    """MCP 工具 record_decision 须接受 thesis 参数并成功落账（否则生产者传不进论点）。"""
+    from fd_quant.ledger import tools as lt
+
+    pl = ld.rating("2025-01-06", "600519.SS", side="buy")
+    r = lt.record_decision(as_of="2025-01-06", pack=ld.PACK, skill=ld.SKILL,
+                           payload=pl.to_dict(), symbol="600519.SS",
+                           thesis="semis", db_path=str(tmp_path / "lg.db"))
+    assert r["result"]["created"] is True
