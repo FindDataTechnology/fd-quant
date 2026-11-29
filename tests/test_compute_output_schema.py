@@ -34,12 +34,17 @@ def _schemas(build_server) -> dict[str, object]:
     return asyncio.run(run())
 
 
-def test_no_tool_advertises_an_inferred_output_schema():
+GENERIC = {"type": "object", "additionalProperties": True}
+
+
+def test_tools_advertise_only_the_permissive_shell():
+    # 逐键 schema 由样本推断，样本里没出现过的类型会被写成 null，平台客户端
+    # 据此拒绝合法返回。广告宽松壳既保留"已声明"，又不把"没见过"当"不允许"。
     for builder in (build_compute_server, build_top_server):
         schemas = _schemas(builder)
-        offenders = {name: schema for name, schema in schemas.items() if schema is not None}
+        offenders = {name: schema for name, schema in schemas.items() if schema != GENERIC}
         assert not offenders, (
-            f"{builder.__module__}: tools still advertise an output schema: {sorted(offenders)}"
+            f"{builder.__module__}: tools advertise a stricter schema than the shell: {sorted(offenders)}"
         )
 
 

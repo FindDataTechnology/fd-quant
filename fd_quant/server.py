@@ -82,15 +82,16 @@ def build_server() -> FastMCP:
         # 再摘掉进程内专用参数（seal-ledger-path-and-caller-isolation 2.1）：
         # `db_path` 只服务仓内测试与嵌入式调用，不该出现在 MCP 参数面——
         # 它一旦可被调用方指定，「按 caller 隔离」就退化成"请自觉遵守"。
-        # output_schema=None：输出结构仍以 `schemas/outputs.json` 作为文档真源，
-        # 但**不向 MCP 客户端广告**。2026-11-30 实测：生成器按运行时样本取类型并集，
-        # 对"所有样本里都是 null"的可选键只写出 `{"type":"null"}`（如
+        # 输出结构仍以 `schemas/outputs.json` 作为文档真源，但**广告一个宽松壳**，
+        # 不广告逐键 schema。2026-11-30 实测：生成器按运行时样本取类型并集，对
+        # "所有样本里都是 null"的可选键只写出 `{"type":"null"}`（如
         # summarize_information_ratio.information_ratio、document_regime_defaults.input_start），
         # 平台客户端据此校验 structuredContent，合法返回被判 schema mismatch、工具整只不可用。
-        # 广告一个"仅含样本见过类型"的 schema 比不广告更糟——关掉校验，保留文档。
+        # 宽松壳保留"有声明"这一契约事实（selfcheck 要求 declare 数与工具数一致），
+        # 又不会把"样本没见过"误当成"不允许"。
         app.tool(hide_params(map_errors(spec.fn), PROCESS_ONLY_PARAMS), name=spec.name,
                  description=spec.doc, annotations=spec.tool_annotations,
-                 output_schema=None)
+                 output_schema={"type": "object", "additionalProperties": True})
     # 兜底：schema 里没有不等于传了没用（实测 fastmcp 仍会透传），
     # 所以进工具前把客户端硬塞的同名参数丢掉。
     app.add_middleware(StripExtraArgs(PROCESS_ONLY_PARAMS))

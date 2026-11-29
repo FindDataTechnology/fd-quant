@@ -40,11 +40,11 @@ def build_server() -> FastMCP:
         )
 
     for spec in all_tools():
-        # output_schema=None: 返回体是自由形状 dict（每个工具的载荷键不同）。
-        # 不声明 schema 时客户端不会校验 structuredContent；反之新版 FastMCP
-        # 会从返回注解推断出一个过严的 schema（2026-11-30 实测 4.2.6 把可选
-        # 数值键推断成 "type":"null"，平台调用直接报 schema mismatch）。
-        app.tool(spec.fn, name=spec.name, description=spec.doc, output_schema=None)
+        # 宽松输出壳：返回体是自由形状 dict。逐键 schema 会按样本推断，样本里
+        # 没出现过的类型被写成 null，平台客户端据此拒绝合法返回（2026-11-30）。
+        # 与 fd_quant.server 同一策略：广告宽松壳，保留"已声明"这一契约事实。
+        app.tool(spec.fn, name=spec.name, description=spec.doc,
+                 output_schema={"type": "object", "additionalProperties": True})
     return app
 
 
