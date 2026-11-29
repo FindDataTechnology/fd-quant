@@ -22,8 +22,9 @@ def store(tmp_path) -> LedgerStore:
     return LedgerStore(tmp_path / "ledger.db")
 
 
-def _record(store, *, side, symbol="600519.SS", as_of="2025-01-06", pack=ld.PACK):
+def _record(store, *, side, symbol="600519.SS", as_of="2025-01-06", pack=ld.PACK, thesis=None):
     return store.record(caller=CALLER, as_of=as_of, symbol=symbol, pack=pack, skill=ld.SKILL,
+                        thesis=thesis,
                         payload=ld.rating(as_of, symbol, side=side, pack=pack, skill=ld.SKILL))
 
 
@@ -102,3 +103,25 @@ def test_entity_normalization_dedups_ss_sh(store):
     row = _stats(store)
     assert row["independent_bets"] == 1
     assert row["symbols"] == ["688256.SH"]             # 归一到同一实体
+
+
+def test_thesis_clusters_cross_symbol_into_one_bet(store):
+    """同一论点打在不同标的上算 1 注：5 条 sell 同 thesis → independent_theses=1。"""
+    syms = ["688256.SS", "512480.SS", "000688.SS", "300308.SZ", "688256.SH"]
+    for s in syms:
+        r = _record(store, side="sell", symbol=s, thesis="semiconductor-chain-retreat")
+        _settle(store, r["decision_id"], UP, BEN_UP)   # alpha>0 → sell 全 miss
+    row = _stats(store)
+    assert row["independent_theses"] == 1
+    assert row["independent_bets"] == 1
+    assert row["hit_rate"] == pytest.approx(0.0)        # 该论点(看空)被证伪
+
+
+def test_no_thesis_falls_back_to_symbol_dedup(store):
+    """无 thesis 时退回标的去重：两个不同标的(sell,+alpha) = 2 注。"""
+    for s in ["600519.SS", "000858.SZ"]:
+        r = _record(store, side="sell", symbol=s)
+        _settle(store, r["decision_id"], UP, BEN_UP)
+    row = _stats(store)
+    assert row["independent_theses"] == 0
+    assert row["independent_bets"] == 2

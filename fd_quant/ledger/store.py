@@ -125,6 +125,9 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         action          TEXT,
         preconditions   TEXT,   -- JSON array
         settlement_spec TEXT,   -- JSON object
+        -- thesis：可选论点/主张标识（measure-hit-rate-by-thesis）。同一论点可跨多标的，
+        -- 聚合据此把"一句判断打在多标的上"算作 1 注；不进幂等键。
+        thesis          TEXT,
         CHECK (
             (revises IS NULL AND revision_seq = 0)
             OR (revises IS NOT NULL AND revision_seq > 0)
@@ -687,6 +690,18 @@ def _migrate_to_series_ref(con: sqlite3.Connection) -> None:
     con.execute("ALTER TABLE decisions ADD COLUMN series_ref TEXT")
 
 
+def _migrate_to_thesis(con: sqlite3.Connection) -> None:
+    """给既有库补 `thesis` 列（measure-hit-rate-by-thesis）。
+
+    列可空、无索引、不进幂等键 → `ALTER TABLE ADD COLUMN` 即可，不必重建表。
+    幂等：列已在就返回。新库由建表语句直接带该列，故对新库是空操作。
+    """
+    cols = {r[1] for r in con.execute("PRAGMA table_info(decisions)")}
+    if not cols or "thesis" in cols:
+        return
+    con.execute("ALTER TABLE decisions ADD COLUMN thesis TEXT")
+
+
 def _migrate_to_gap_kinds(con: sqlite3.Connection) -> None:
     """给既有库补 `gap_kinds` 列及其互斥约束（close-first-decision-loop）。
 
@@ -779,6 +794,7 @@ class LedgerStore:
             _migrate_to_caller(con)
             _migrate_to_portfolio(con)
             _migrate_to_series_ref(con)
+            _migrate_to_thesis(con)
             _migrate_to_decision_v2(con)
             # 必须在 decision_v2 之后：那条迁移在旧库上会按新 schema 重建 settlements，
             # 而新 schema 已含 gap_kinds；先跑本步会让重建把刚加的列再搬一遍。
@@ -840,6 +856,7 @@ class LedgerStore:
         target_weights: Any = None,
         evidence: Optional[Sequence[str]] = None,
         series_ref: Optional[Any] = None,
+        thesis: Optional[str] = None,
         revises: Optional[str] = None,
         now: Optional[str] = None,
     ) -> dict:
@@ -864,6 +881,8 @@ class LedgerStore:
         pk = self._require_text(pack, name="pack")
         sk = self._require_text(skill, name="skill")
         created_at = now if now is not None else _utc_now()
+        # 可选论点标识：不参与幂等键，只作为聚合分组线索存储。
+        th = self._require_text(thesis, name="thesis") if thesis is not None else None
 
         # 主体字段与种类必须一致：同时给出或同时缺失都是错误。这里显式判而不是靠
         # CHECK 约束兜底，因为要给出"哪两个字段冲突"的可读错误（约束只报 constraint failed）。
@@ -908,15 +927,16 @@ class LedgerStore:
             return self._append_revision(
                 key, payload_json=payload_json, target_weights_json=tw_json,
                 evidence_json=evidence_json, revises=self._require_text(revises, name="revises"),
-                created_at=created_at,
+                created_at=created_at, thesis=th,
             )
         return self._append_initial(
             key, payload_json=payload_json, target_weights_json=tw_json,
-            evidence_json=evidence_json, created_at=created_at,
+            evidence_json=evidence_json, created_at=created_at, thesis=th,
         )
 
     def _append_initial(self, key: dict, *, payload_json: str, target_weights_json: Optional[str],
-                        evidence_json: str, created_at: str) -> dict:
+                        evidence_json: str, created_at: str,
+                        thesis: Optional[str] = None) -> dict:
         with self._write_tx() as con:
             existing = self._initial_row(con, **key)
             if existing is not None:
@@ -926,16 +946,18 @@ class LedgerStore:
             con.execute(
                 "INSERT INTO decisions (decision_id, caller, record_kind, as_of, symbol,"
                 " portfolio_key, pack, skill, payload, target_weights, series_ref, evidence,"
-                " status, revises, revision_seq, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, 0, ?)",
+                " status, revises, revision_seq, created_at, thesis) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, 0, ?, ?)",
                 (decision_id, key["caller"], key["record_kind"], key["as_of"], key["symbol"],
                  key["portfolio_key"], key["pack"], key["skill"], payload_json,
-                 target_weights_json, key.get("series_ref_json"), evidence_json, created_at),
+                 target_weights_json, key.get("series_ref_json"), evidence_json, created_at,
+                 thesis),
             )
             return self._result(con, decision_id, created=True, reason="created")
 
     def _append_revision(self, key: dict, *, payload_json: str, target_weights_json: Optional[str],
-                         evidence_json: str, created_at: str, revises: str) -> dict:
+                         evidence_json: str, created_at: str, revises: str,
+                         thesis: Optional[str] = None) -> dict:
         with self._write_tx() as con:
             target = con.execute(
                 "SELECT * FROM decisions WHERE decision_id = ?", (revises,)
@@ -969,15 +991,17 @@ class LedgerStore:
                 return self._result(con, tip["decision_id"], created=False,
                                     reason="revision_duplicate")
             decision_id = self.id_factory()
+            # 修订默认继承被修订记录的 thesis，除非显式给了新值。
+            rev_thesis = thesis if thesis is not None else target["thesis"]
             con.execute(
                 "INSERT INTO decisions (decision_id, caller, record_kind, as_of, symbol,"
                 " portfolio_key, pack, skill, payload, target_weights, series_ref, evidence,"
-                " status, revises, revision_seq, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)",
+                " status, revises, revision_seq, created_at, thesis) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)",
                 (decision_id, key["caller"], key["record_kind"], key["as_of"], key["symbol"],
                  key["portfolio_key"], key["pack"], key["skill"], payload_json,
                  target_weights_json, key.get("series_ref_json"), evidence_json,
-                 tip["decision_id"], int(tip["revision_seq"]) + 1, created_at),
+                 tip["decision_id"], int(tip["revision_seq"]) + 1, created_at, rev_thesis),
             )
             return self._result(con, decision_id, created=True, reason="revision_created",
                                 revises_override=tip["decision_id"])
@@ -1876,13 +1900,13 @@ class LedgerStore:
         rows = con.execute(
             "SELECT d.pack, d.skill, d.record_kind, s.holding_days, s.raw_return, s.alpha, "
             "s.rule_id AS rule_id, s.verdict AS verdict, s.gap_kinds AS gap_kinds, "
-            "d.symbol AS symbol, d.as_of AS as_of, d.payload AS payload "
+            "d.symbol AS symbol, d.as_of AS as_of, d.payload AS payload, d.thesis AS thesis "
             "FROM decisions d JOIN settlements s ON s.decision_id = d.decision_id "
             "WHERE d.status = 'settled' AND s.settlement_date <= ? AND d.caller = ? "
             "UNION ALL "
             "SELECT d.pack, d.skill, d.record_kind, p.holding_days, p.raw_return, p.alpha, "
             "'alpha_vs_benchmark' AS rule_id, NULL AS verdict, NULL AS gap_kinds, "
-            "d.symbol AS symbol, d.as_of AS as_of, NULL AS payload "
+            "d.symbol AS symbol, d.as_of AS as_of, NULL AS payload, d.thesis AS thesis "
             "FROM decisions d JOIN portfolio_settlements p ON p.decision_id = d.decision_id "
             "WHERE d.status = 'settled' AND p.settlement_date <= ? AND d.caller = ?",
             (as_of, caller, as_of, caller),
@@ -1906,6 +1930,7 @@ class LedgerStore:
                 "as_of": r["as_of"],
                 "side": (_json_loads(r["payload"]) or {}).get("side")
                         if isinstance((_json_loads(r["payload"]) or {}), dict) else None,
+                "thesis": r["thesis"],
             }
             for r in rows
         ]
@@ -1929,24 +1954,48 @@ class LedgerStore:
 
     @staticmethod
     def _direction_bets(rows: list[dict]) -> list[dict]:
-        """独立注：仅取有方向结论(verdict∈{hit,miss})的行，按
-        (归一symbol, as_of, pack, side) 去重——同一注的重复/实体后缀差异只计一次。"""
-        seen: set[tuple] = set()
-        bets: list[dict] = []
+        """独立单元：仅取有方向结论(verdict∈{hit,miss})的行，聚成独立注。
+
+        **论点优先、标的兜底**：某行 thesis 非空 → 同 `(pack, side, thesis, as_of, holding_days)`
+        的多行算 **1 个论点注**（成员 verdict 多数票，平票记 miss）；thesis 为空 → 退回
+        `(归一symbol, as_of, pack, side)` 逐标的去重。返回每条独立单元一个含 `verdict`
+        与 `thesis` 的 dict，供命中率统计直接计数。
+        """
+        order: list[tuple] = []
+        groups: dict[tuple, list[str]] = {}
+        thesis_of: dict[tuple, Optional[str]] = {}
+
+        def _lower(v) -> str:
+            return v.lower() if isinstance(v, str) else ""
+
         for r in rows:
-            if r.get("verdict") not in ("hit", "miss"):
+            v = r.get("verdict")
+            if v not in ("hit", "miss"):
                 continue
-            key = (
-                _normalize_symbol(r.get("symbol")),
-                r.get("as_of"),
-                r.get("pack"),
-                (r.get("side") or "").lower() if isinstance(r.get("side"), str) else "",
-            )
-            if key in seen:
-                continue
-            seen.add(key)
-            bets.append(r)
-        return bets
+            thesis = r.get("thesis").strip() if isinstance(r.get("thesis"), str) else ""
+            if thesis:
+                key = ("T", r.get("pack"), _lower(r.get("side")), thesis,
+                       r.get("as_of"), r.get("holding_days"))
+                thesis_of[key] = thesis
+            else:
+                key = ("S", _normalize_symbol(r.get("symbol")), r.get("as_of"),
+                       r.get("pack"), _lower(r.get("side")))
+                thesis_of[key] = None
+            if key not in groups:
+                groups[key] = []
+                order.append(key)
+            groups[key].append(v)
+
+        units: list[dict] = []
+        for key in order:
+            vs = groups[key]
+            hits = sum(1 for x in vs if x == "hit")
+            misses = sum(1 for x in vs if x == "miss")
+            # 论点多数票；平票保守记 miss（不因分歧记赢）。
+            verdict = "hit" if hits > misses else "miss"
+            units.append({"verdict": verdict, "thesis": thesis_of[key],
+                          "disagree": hits > 0 and misses > 0})
+        return units
 
     @staticmethod
     def _rule_breakdown(rows: list[dict]) -> dict:
@@ -2006,6 +2055,7 @@ class LedgerStore:
         if not sel:
             # 空组：显式 0 + null 比值（"没有样本"既不是"不存在"，也不是"胜率 0"）
             out.update({"wins": 0, "alpha_samples": 0, "independent_bets": 0,
+                        "independent_theses": 0,
                         "mean_alpha": None, "win_rate": None, "hit_rate": None,
                         "symbols": [], "window": None, "mean_raw_return": None,
                         "by_rule": {}, "gaps": {}})
@@ -2017,20 +2067,26 @@ class LedgerStore:
         alpha_rows = [r for r in sel if r["alpha"] is not None]
         alphas = [r["alpha"] for r in alpha_rows]
         raws = [r["raw_return"] for r in alpha_rows]
-        # 命中按方向感知 verdict + 独立注去重；不同板块/窗口并列给出，莫只报百分比。
+        # 命中按方向感知 verdict + 论点优先/标的兜底去重；并列给出样本口径，莫只报百分比。
         bets = LedgerStore._direction_bets(alpha_rows)
         hits = sum(1 for r in bets if r["verdict"] == "hit")
         hit_rate = (hits / len(bets)) if bets else None
+        independent_theses = sum(1 for u in bets if u.get("thesis"))
+        disagreements = sum(1 for u in bets if u.get("disagree"))
         symbols = sorted({_normalize_symbol(r["symbol"]) for r in sel if r.get("symbol")})
         asofs = [r["as_of"] for r in sel if r.get("as_of")]
         out.update({
             "wins": hits,
             "alpha_samples": len(alpha_rows),
             "independent_bets": len(bets),
+            # 独立论点数：同一句判断打在多标的上只算 1（thesis 非空的独立单元数）。
+            "independent_theses": independent_theses,
+            # 论点内部 verdict 分歧的组数（留痕，不静默）。
+            "thesis_disagreements": disagreements,
             "hit_rate": hit_rate,
-            # win_rate 语义变更（BREAKING）：现为「方向命中率（独立注）」，不再是 alpha>0 比例。
+            # win_rate 语义变更（BREAKING）：现为「方向命中率（论点/独立注）」。
             "win_rate": hit_rate,
-            # 样本口径：独立注数 + 标的分布 + 结算窗口，与百分比并列给出。
+            # 样本口径：独立注数/论点数 + 标的分布 + 结算窗口，与百分比并列给出。
             "symbols": symbols,
             "window": ({"start": min(asofs), "end": max(asofs)} if asofs else None),
             "mean_alpha": _mean(alphas) if alphas else None,
