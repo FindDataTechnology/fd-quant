@@ -71,6 +71,21 @@ CONSUMPTION_NOTE = (
 SKILLS_ELIGIBLE: list[str] = []
 
 
+#: 商业面上的写工具豁免：账本三件套是产品能力，其余工具是纯计算（只读）。
+#: 放在生成器里而不是手抄进 manifest——手抄的字段每次重生成都会被冲掉。
+COMMERCIAL_EXEMPTIONS = [
+    {
+        "tool": name,
+        "reason": (
+            "决策账本（record_decision / settle_decision / settle_portfolio）是量化套件"
+            "「记录并结算投资决策」的产品能力；其余 55 个工具是纯计算（只读）。"
+            "写面仅限决策账本这一条产品线。"
+        ),
+    }
+    for name in ("record_decision", "settle_decision", "settle_portfolio")
+]
+
+
 def build_manifest() -> dict:
     sys.path.insert(0, str(REPO))
     from fd_quant.surface import all_surface_tools, tools_by_group
@@ -127,6 +142,7 @@ def build_manifest() -> dict:
                     "schemas/rating.schema.json 与 target-weights.schema.json。",
         },
         "tool_groups": groups,
+        "rules": {"commercial_exemptions": COMMERCIAL_EXEMPTIONS},
         "registry": {
             "entry_path": ENTRY_PATH,
             "expected_tool_count": total,
