@@ -423,6 +423,34 @@ def _mean(values: Sequence[float]) -> float:
     return total / len(values)
 
 
+#: 方向 → verdict（make-decision-hit-rate-direction-aware）。返回 (verdict, gap_kinds)。
+#: buy 在 alpha>0 算 hit、sell 在 alpha<0 算 hit；alpha==0 一律 miss；
+#: hold/缺失/未知方向无从判定 → insufficient_data + gap_kinds=no_direction（复用三态，不猜方向）。
+def _verdict_from_direction(side: Any, alpha: float) -> tuple[str, Optional[str]]:
+    s = side.strip().lower() if isinstance(side, str) else None
+    if s in ("buy", "strong_buy"):
+        return ("hit" if alpha > 0 else "miss"), None
+    if s in ("sell", "strong_sell"):
+        return ("hit" if alpha < 0 else "miss"), None
+    return "insufficient_data", "no_direction"
+
+
+#: 实体归一的交易所大类：仅把同一交易所的等价后缀并一（.SS≡.SH 上海），
+#: MUST NOT 跨交易所合并——`000001.SS`(上证综指) 与 `000001.SZ`(平安银行) 是两只。
+_SYMBOL_EXCHANGE = {"SS": "SH", "SH": "SH", "SZ": "SZ", "HK": "HK", "BJ": "BJ"}
+
+
+def _normalize_symbol(symbol: Any) -> str:
+    """把市场后缀归一到交易所大类（`.SS`/`.SH`→`.SH`），其余保持原样（大写）。"""
+    if not isinstance(symbol, str):
+        return str(symbol)
+    s = symbol.strip()
+    if "." in s:
+        code, suf = s.rsplit(".", 1)
+        return f"{code}.{_SYMBOL_EXCHANGE.get(suf.upper(), suf.upper())}"
+    return s.upper()
+
+
 def _new_decision_id() -> str:
     return f"dec-{uuid.uuid4().hex[:16]}"
 
@@ -1031,20 +1059,24 @@ class LedgerStore:
                     missing_trading_days=getattr(exc, "missing_trading_days", None),
                     gap_kinds=gap,
                 ) from exc
-            # verdict 由 alpha 推导。这是**判定**，不是状态字段：alpha>0 记 hit，
-            # 反之为 miss；alpha 恰为 0 记 miss（不算赢，与 summarize 的口径一致）。
-            verdict = "hit" if window["alpha"] > 0 else "miss"
+            # verdict 方向感知（make-decision-hit-rate-direction-aware）：由决策的 side
+            # 与 alpha 共同决定，MUST NOT 只凭 alpha 符号。看空(sell)在标的跑输(alpha<0)
+            # 时才算 hit；看多(buy)在跑赢(alpha>0)时算 hit；alpha==0 一律 miss；
+            # hold/缺方向 无从判定 → insufficient_data 且 gap_kinds=no_direction（复用三态）。
+            _payload = _json_loads(row["payload"]) or {}
+            _side = _payload.get("side") if isinstance(_payload, dict) else None
+            verdict, verdict_gap = _verdict_from_direction(_side, window["alpha"])
             con.execute(
                 "INSERT INTO settlements (decision_id, settled_at, settlement_date, rule_id, "
                 "verdict, entry_price, exit_price, raw_return, benchmark_symbol, "
                 "benchmark_mapping, benchmark_entry_price, benchmark_exit_price, "
-                "benchmark_return, alpha, holding_days, reflection)"
-                " VALUES (?, ?, ?, 'alpha_vs_benchmark', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "benchmark_return, alpha, holding_days, gap_kinds, reflection)"
+                " VALUES (?, ?, ?, 'alpha_vs_benchmark', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (did, settled_at, window["exit_date"], verdict, window["entry_price"],
                  window["exit_price"], window["raw_return"], window["benchmark_symbol"],
                  bench["mapping"], window["benchmark_entry_price"],
                  window["benchmark_exit_price"], window["benchmark_return"], window["alpha"],
-                 window["holding_days"], reflection),
+                 window["holding_days"], verdict_gap, reflection),
             )
             con.execute("UPDATE decisions SET status = 'settled' WHERE decision_id = ?", (did,))
             stored = self._settlement_row(con, did)
@@ -1843,12 +1875,14 @@ class LedgerStore:
         # 独立的表且恒为价格口径，故补常量 'alpha_vs_benchmark'（它没有 verdict 概念）。
         rows = con.execute(
             "SELECT d.pack, d.skill, d.record_kind, s.holding_days, s.raw_return, s.alpha, "
-            "s.rule_id AS rule_id, s.verdict AS verdict, s.gap_kinds AS gap_kinds "
+            "s.rule_id AS rule_id, s.verdict AS verdict, s.gap_kinds AS gap_kinds, "
+            "d.symbol AS symbol, d.as_of AS as_of, d.payload AS payload "
             "FROM decisions d JOIN settlements s ON s.decision_id = d.decision_id "
             "WHERE d.status = 'settled' AND s.settlement_date <= ? AND d.caller = ? "
             "UNION ALL "
             "SELECT d.pack, d.skill, d.record_kind, p.holding_days, p.raw_return, p.alpha, "
-            "'alpha_vs_benchmark' AS rule_id, NULL AS verdict, NULL AS gap_kinds "
+            "'alpha_vs_benchmark' AS rule_id, NULL AS verdict, NULL AS gap_kinds, "
+            "d.symbol AS symbol, d.as_of AS as_of, NULL AS payload "
             "FROM decisions d JOIN portfolio_settlements p ON p.decision_id = d.decision_id "
             "WHERE d.status = 'settled' AND p.settlement_date <= ? AND d.caller = ?",
             (as_of, caller, as_of, caller),
@@ -1866,6 +1900,12 @@ class LedgerStore:
                 "rule_id": r["rule_id"],
                 "verdict": r["verdict"],
                 "gap_kinds": r["gap_kinds"],
+                # 方向感知与独立注去重所需：标的(as_of)用于组内去重/样本分布，
+                # side 从决策 payload 取（组合记录无 payload → None，不判方向）。
+                "symbol": r["symbol"],
+                "as_of": r["as_of"],
+                "side": (_json_loads(r["payload"]) or {}).get("side")
+                        if isinstance((_json_loads(r["payload"]) or {}), dict) else None,
             }
             for r in rows
         ]
@@ -1886,6 +1926,27 @@ class LedgerStore:
                 if kind:
                     out[kind] = out.get(kind, 0) + 1
         return out
+
+    @staticmethod
+    def _direction_bets(rows: list[dict]) -> list[dict]:
+        """独立注：仅取有方向结论(verdict∈{hit,miss})的行，按
+        (归一symbol, as_of, pack, side) 去重——同一注的重复/实体后缀差异只计一次。"""
+        seen: set[tuple] = set()
+        bets: list[dict] = []
+        for r in rows:
+            if r.get("verdict") not in ("hit", "miss"):
+                continue
+            key = (
+                _normalize_symbol(r.get("symbol")),
+                r.get("as_of"),
+                r.get("pack"),
+                (r.get("side") or "").lower() if isinstance(r.get("side"), str) else "",
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            bets.append(r)
+        return bets
 
     @staticmethod
     def _rule_breakdown(rows: list[dict]) -> dict:
@@ -1914,13 +1975,16 @@ class LedgerStore:
                 }
             else:
                 alphas = [r["alpha"] for r in sel if r["alpha"] is not None]
-                wins = sum(1 for a in alphas if a > 0)
+                # 命中按方向感知 verdict + 独立注去重（不再用 alpha>0 的比例）。
+                bets = LedgerStore._direction_bets(sel)
+                hits = sum(1 for r in bets if r["verdict"] == "hit")
                 out[rule] = {
                     "samples": len(sel),
                     "alpha_samples": len(alphas),
-                    "wins": wins,
+                    "independent_bets": len(bets),
+                    "wins": hits,
                     "mean_alpha": _mean(alphas) if alphas else None,
-                    "win_rate": (wins / len(alphas)) if alphas else None,
+                    "hit_rate": (hits / len(bets)) if bets else None,
                 }
         return out
 
@@ -1939,9 +2003,10 @@ class LedgerStore:
         out["samples"] = len(sel)
         if not sel:
             # 空组：显式 0 + null 比值（"没有样本"既不是"不存在"，也不是"胜率 0"）
-            out.update({"wins": 0, "alpha_samples": 0, "mean_alpha": None,
-                        "win_rate": None, "mean_raw_return": None, "by_rule": {},
-                        "gaps": {}})
+            out.update({"wins": 0, "alpha_samples": 0, "independent_bets": 0,
+                        "mean_alpha": None, "win_rate": None, "hit_rate": None,
+                        "symbols": [], "window": None, "mean_raw_return": None,
+                        "by_rule": {}, "gaps": {}})
             return out
 
         # 只有 alpha 口径的行才能进"胜率 / 平均 alpha"。阈值口径的结算没有 alpha，
@@ -1950,14 +2015,23 @@ class LedgerStore:
         alpha_rows = [r for r in sel if r["alpha"] is not None]
         alphas = [r["alpha"] for r in alpha_rows]
         raws = [r["raw_return"] for r in alpha_rows]
-        wins = sum(1 for a in alphas if a > 0)
+        # 命中按方向感知 verdict + 独立注去重；不同板块/窗口并列给出，莫只报百分比。
+        bets = LedgerStore._direction_bets(alpha_rows)
+        hits = sum(1 for r in bets if r["verdict"] == "hit")
+        hit_rate = (hits / len(bets)) if bets else None
+        symbols = sorted({_normalize_symbol(r["symbol"]) for r in sel if r.get("symbol")})
+        asofs = [r["as_of"] for r in sel if r.get("as_of")]
         out.update({
-            "wins": wins,
-            # 显式给出 alpha 口径的样本数：否则 win_rate 的分母是谁无从判断，
-            # 而"3 个样本里赢 2 个"与"6 个里赢 2 个"读起来一样。
+            "wins": hits,
             "alpha_samples": len(alpha_rows),
+            "independent_bets": len(bets),
+            "hit_rate": hit_rate,
+            # win_rate 语义变更（BREAKING）：现为「方向命中率（独立注）」，不再是 alpha>0 比例。
+            "win_rate": hit_rate,
+            # 样本口径：独立注数 + 标的分布 + 结算窗口，与百分比并列给出。
+            "symbols": symbols,
+            "window": ({"start": min(asofs), "end": max(asofs)} if asofs else None),
             "mean_alpha": _mean(alphas) if alphas else None,
-            "win_rate": (wins / len(alphas)) if alphas else None,
             "mean_raw_return": _mean(raws) if raws else None,
             "by_rule": LedgerStore._rule_breakdown(sel),
             "gaps": LedgerStore._gap_breakdown(sel),
