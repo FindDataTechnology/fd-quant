@@ -1985,6 +1985,8 @@ class LedgerStore:
                     "wins": hits,
                     "mean_alpha": _mean(alphas) if alphas else None,
                     "hit_rate": (hits / len(bets)) if bets else None,
+                    # 兼容旧键：win_rate 与 hit_rate 同为方向命中率（语义已变更，BREAKING）。
+                    "win_rate": (hits / len(bets)) if bets else None,
                 }
         return out
 
