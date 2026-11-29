@@ -304,12 +304,12 @@ def estimate_dcf(
     free_cash_flows: Any,
     *,
     as_of: str,
-    discount_rate: Any = None,
-    terminal_growth: Any = None,
-    exit_multiple: Any = None,
-    exit_metric: Any = None,
-    shares_outstanding: Any = None,
-    net_debt: Any = 0.0,
+    discount_rate: float | None = None,
+    terminal_growth: float | None = None,
+    exit_multiple: float | None = None,
+    exit_metric: float | None = None,
+    shares_outstanding: float | None = None,
+    net_debt: float = 0.0,
     wacc_components: Optional[Mapping[str, float]] = None,
     terminal_method: Any = TERMINAL_PERPETUITY,
 ) -> dict:
@@ -472,11 +472,11 @@ def estimate_dcf(
 
 
 def estimate_ddm(
-    dividend_per_share: Any = None,
+    dividend_per_share: float | None = None,
     *,
     as_of: str,
-    growth_rate: Any = None,
-    required_return: Any = None,
+    growth_rate: float | None = None,
+    required_return: float | None = None,
     dividend_schedule: Optional[Mapping[str, float]] = None,
 ) -> dict:
     """股息折现模型（DDM）：单期 Gordon 永续增长，或显式期股息表 + Gordon 终值。
@@ -730,16 +730,16 @@ def compute_comparable_multiples(
 
 
 def estimate_monte_carlo(
-    base_value: Any = None,
+    base_value: float | None = None,
     *,
     as_of: str,
     free_cash_flows: Any = None,
-    growth_mean: Any = None,
-    growth_std: Any = None,
-    discount_rate: Any = None,
-    n_simulations: Any = 10000,
-    seed: Any = 42,
-    horizon: Any = 5,
+    growth_mean: float | None = None,
+    growth_std: float | None = None,
+    discount_rate: float | None = None,
+    n_simulations: int = 10000,
+    seed: int = 42,
+    horizon: int = 5,
     percentiles: Optional[Mapping[str, float]] = None,
 ) -> dict:
     """Monte Carlo 估值：按正态增长路径抽样的终值分布（P5/P25/P50/P75/P95 百分位带）。
