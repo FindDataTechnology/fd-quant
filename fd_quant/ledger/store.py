@@ -1974,8 +1974,9 @@ class LedgerStore:
                 continue
             thesis = r.get("thesis").strip() if isinstance(r.get("thesis"), str) else ""
             if thesis:
-                key = ("T", r.get("pack"), _lower(r.get("side")), thesis,
-                       r.get("as_of"), r.get("holding_days"))
+                # 一个 thesis = 一注：跨标的、跨日期都算同一主张（不按窗口再切），
+                # 否则"每日重申同一判断"又被拆成多注，回到行数虚增。
+                key = ("T", r.get("pack"), _lower(r.get("side")), thesis)
                 thesis_of[key] = thesis
             else:
                 key = ("S", _normalize_symbol(r.get("symbol")), r.get("as_of"),
