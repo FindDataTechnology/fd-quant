@@ -435,8 +435,12 @@ def summarize_pack_performance(
     （比值字段为 null）而不是被省略——"还没结算"与"没有这个 pack"含义完全不同。
 
     口径（判定"哪个 pack 更准"用的就是这几个数）：alpha = raw_return − benchmark_return
-    （小数）；win_rate = alpha > 0 的记录占比（alpha 恰为 0 记负，不算赢）；mean_alpha /
-    mean_raw_return 为组内算术均值。
+    （小数）；`win_rate`（= `hit_rate`，2026-11-30 起语义变更）**不再是 alpha>0 占比**，而是
+    **方向命中率**——按 `verdict`（已按 side 方向判定：buy/strong_buy→alpha>0、sell/strong_sell→
+    alpha<0 为 hit）计，并按**独立注去重**（同一 thesis 跨标的/跨日期算 1 注；无 thesis 退回按
+    归一 symbol 去重），分母是 `verdict∈{hit,miss}` 的独立注，`hold`/无方向/`insufficient_data`
+    不计入。结果另给 `independent_bets` / `independent_theses` / `symbols` / `window` 样本口径，
+    只报百分比会被拒读。mean_alpha / mean_raw_return 仍为组内算术均值。
 
     Input: as_of (ISO 日期，必填：只统计结算日 ≤ 它的记录), db_path (可选；缺省取环境变量
       FD_QUANT_LEDGER_DB，再缺省为工作目录 fd_quant_ledger.db),

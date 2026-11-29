@@ -634,6 +634,9 @@ def _migrate_to_decision_v2(con: sqlite3.Connection) -> None:
     历史结算行按 `rule_id='alpha_vs_benchmark'` 回填、`verdict` 由 `alpha > 0` 推导。
     **那次推导是新增判断，不是恢复原值**：老行本来没有 verdict 概念。迁移日志与任何
     基于历史数据的复盘输出都必须带这句，否则三个月后会有人把回填值当成当时就有的结论。
+    **注意（2026-11-30 起）**：运行时的 `settle()` 已是**方向感知**（按 side 判 hit/miss），
+    而本迁移里这条 `CASE WHEN alpha > 0` 是**仅用于极老库（pre-v2）的历史近似**——老行不带
+    side，只能按 alpha 符号粗推；现网已是 v2+，不会走到这条路径。不要把此近似当成运行时口径。
     """
     dcols = {r[1] for r in con.execute("PRAGMA table_info(decisions)")}
     if dcols and "subject_kind" not in dcols:

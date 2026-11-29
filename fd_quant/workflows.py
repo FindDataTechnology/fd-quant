@@ -89,8 +89,11 @@ DECISION_LOOP = """# fd-quant 决策账本闭环（多步组合）
      `cross_symbol`
 
 4. **按 pack 聚合** —— `summarize_pack_performance(as_of, packs?)`
-   - 口径：alpha = raw_return − benchmark_return；win_rate = alpha > 0 占比
-     （alpha 恰为 0 记负）；零样本的组**显式返回 samples=0** 而不是省略
+   - 口径：alpha = raw_return − benchmark_return；`win_rate`（= `hit_rate`）= **方向命中率**
+     （按方向感知 verdict，buy→alpha>0 / sell→alpha<0 记 hit），并按**独立注/论点去重**
+     （同一 thesis 跨标的/日期=1 注；无 thesis 按标的去重），`hold`/无方向不计；结果另含
+     `independent_bets`/`independent_theses`/`symbols`/`window` 样本口径；零样本的组
+     **显式返回 samples=0** 而不是省略
 
 ## 一条纪律
 
