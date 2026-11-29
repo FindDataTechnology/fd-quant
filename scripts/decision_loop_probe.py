@@ -274,6 +274,18 @@ def load_ledger(db_path: Path, mode: str) -> dict:
             " WHERE d.symbol IS NOT NULL AND TRIM(d.symbol) <> ''" + where,
             params,
         ).fetchall()
+        # 到期仍未结算的积压：只报数，不参与四态退出码（review/hold 无方向，
+        # 长期 pending 是合法的；把它算成违规会让这条线常年红而被无视）。
+        cutoff = (dt.date.today() - dt.timedelta(days=10)).isoformat()
+        pending_total = con.execute(
+            "SELECT COUNT(*) AS n FROM decisions d WHERE d.status = 'pending'" + where,
+            params,
+        ).fetchone()["n"]
+        overdue_pending = con.execute(
+            "SELECT COUNT(*) AS n FROM decisions d WHERE d.status = 'pending'"
+            " AND d.as_of < ?" + where,
+            (*params, cutoff),
+        ).fetchone()["n"]
         return {
             "decided": int(decided),
             "insufficient": int(insufficient),
@@ -284,6 +296,9 @@ def load_ledger(db_path: Path, mode: str) -> dict:
             "gap_counts": {r["gap_kinds"]: int(r["n"]) for r in gap_rows},
             "gap_column_present": has_gap_column,
             "subjects": [r["symbol"] for r in subjects],
+            "pending_total": int(pending_total),
+            "overdue_pending": int(overdue_pending),
+            "overdue_cutoff": cutoff,
         }
     finally:
         con.close()
@@ -351,6 +366,20 @@ def judge_existence(rep: Report, snap: dict, *, strict: bool = False) -> None:
             evidence={"insufficient": snap["insufficient"]},
         )
     )
+
+
+def judge_overdue(rep: Report, snap: dict) -> None:
+    """到期未结算计数：只报可见，不参与退出码。
+
+    review/hold 没有方向，长期 pending 是纪律要求；把它们算成违规会让探针
+    常年红，最后没人看。真正该被看见的是"数量在涨"，所以每次输出都带上。
+    """
+    rep.checked["overdue_pending"] = {
+        "pending": snap["pending_total"],
+        "overdue": snap["overdue_pending"],
+        "cutoff": snap["overdue_cutoff"],
+        "note": "visibility only; review/hold stay pending by design",
+    }
 
 
 def judge_freshness(rep: Report, snap: dict, *, now: dt.datetime, days: int) -> None:
@@ -971,6 +1000,7 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
     }
 
     judge_existence(rep, snap, strict=args.strict)
+    judge_overdue(rep, snap)
     judge_freshness(rep, snap, now=now_dt, days=args.days)
     judge_attribution(rep, snap)
     judge_water(rep, snap, now=now_date, max_stale_days=args.max_stale_days)
