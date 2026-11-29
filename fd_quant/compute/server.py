@@ -40,7 +40,11 @@ def build_server() -> FastMCP:
         )
 
     for spec in all_tools():
-        app.tool(spec.fn, name=spec.name, description=spec.doc)
+        # output_schema=None: 返回体是自由形状 dict（每个工具的载荷键不同）。
+        # 不声明 schema 时客户端不会校验 structuredContent；反之新版 FastMCP
+        # 会从返回注解推断出一个过严的 schema（2026-11-30 实测 4.2.6 把可选
+        # 数值键推断成 "type":"null"，平台调用直接报 schema mismatch）。
+        app.tool(spec.fn, name=spec.name, description=spec.doc, output_schema=None)
     return app
 
 
