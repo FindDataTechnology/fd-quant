@@ -18,10 +18,11 @@ pytest.importorskip("fastmcp")
 
 from fastmcp import Client  # noqa: E402
 
-from fd_quant.compute.server import build_server  # noqa: E402
+from fd_quant.compute.server import build_server as build_compute_server  # noqa: E402
+from fd_quant.server import build_server as build_top_server  # noqa: E402
 
 
-def _schemas() -> dict[str, object]:
+def _schemas(build_server) -> dict[str, object]:
     async def run():
         async with Client(build_server()) as client:
             tools = await client.list_tools()
@@ -34,14 +35,17 @@ def _schemas() -> dict[str, object]:
 
 
 def test_no_tool_advertises_an_inferred_output_schema():
-    schemas = _schemas()
-    offenders = {name: schema for name, schema in schemas.items() if schema is not None}
-    assert not offenders, f"tools still advertise an output schema: {sorted(offenders)}"
+    for builder in (build_compute_server, build_top_server):
+        schemas = _schemas(builder)
+        offenders = {name: schema for name, schema in schemas.items() if schema is not None}
+        assert not offenders, (
+            f"{builder.__module__}: tools still advertise an output schema: {sorted(offenders)}"
+        )
 
 
 def test_information_ratio_runs_through_the_mcp_boundary():
     async def run():
-        async with Client(build_server()) as client:
+        async with Client(build_top_server()) as client:
             return await client.call_tool(
                 "summarize_information_ratio",
                 {
