@@ -68,6 +68,12 @@ DRILL_PREFIX = "drill:"
 #: 语义库 DSN 的候选环境变量名（与 fd-open-data-mcp / paper-trading 部署一致）。
 SEMANTIC_DSN_ENVS = ("FD_OPEN_DATA_DSN", "FD_OPEN_DATA_MCP_DATABASE_URL")
 
+#: A 股决策的读数在通道 B（DAAS 的 scraw_<code>_daily），语义库的 price.close 族
+#: 已按政策废弃且会长期陈旧。水位判据取两路中较新的一路：语义库有的用它，
+#: 没有或更旧的用 DAAS。判据要问的是"价格够不够新"，不是"哪一路在供数"。
+DAAS_MCP_URL_ENV = "DAAS_MCP_URL"
+DAAS_MCP_DEFAULT = "http://fd-daas-mcp:8311/mcp"
+
 #: 闭环判据认为"有结论"的 verdict 集合。
 DECIDED_VERDICTS = ("hit", "miss")
 
@@ -447,6 +453,75 @@ def _semantic_dsn() -> Optional[str]:
     return None
 
 
+
+def _daas_latest_as_of(code: str, url: str) -> Optional[str]:
+    """Latest `date` of scraw_<code>_daily via DAAS MCP; None on any failure."""
+    import urllib.request
+
+    def post(payload: dict, session: Optional[str] = None) -> tuple[dict, Optional[str]]:
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+        }
+        if session:
+            headers["mcp-session-id"] = session
+        req = urllib.request.Request(
+            url, data=json.dumps(payload).encode(), headers=headers, method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = resp.read().decode("utf-8", "replace")
+            reply = {}
+            for line in body.splitlines():
+                if line.startswith("data:"):
+                    try:
+                        reply = json.loads(line[5:].strip())
+                    except ValueError:
+                        continue
+                    break
+            return reply, resp.headers.get("mcp-session-id")
+
+    try:
+        _, session = post(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {},
+                    "clientInfo": {"name": "decision-water", "version": "1"},
+                },
+            }
+        )
+        if not session:
+            return None
+        post({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}, session)
+        reply, _ = post(
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "alerts_get_series_latest",
+                    "arguments": {
+                        "source_table": f"scraw_{code}_daily",
+                        "date_column": "date",
+                        "value_column": "Close",
+                        "limit": 1,
+                    },
+                },
+            },
+            session,
+        )
+        content = ((reply or {}).get("result") or {}).get("content") or []
+        text = content[0].get("text") if content and isinstance(content[0], dict) else ""
+        payload = json.loads(text) if text else {}
+        rows = payload.get("rows") or []
+        return str(rows[0]["date"])[:10] if rows else None
+    except Exception:  # noqa: BLE001 — 通道不可达时不冒充读到
+        return None
+
+
 def read_water_level(symbols: Sequence[str]) -> dict:
     """按标的读价格最新日期与最近抓取时间。
 
@@ -465,7 +540,15 @@ def read_water_level(symbols: Sequence[str]) -> dict:
     except Exception:  # noqa: BLE001
         return {"state": "unavailable", "reason": "本环境未安装 psycopg2", "symbols": {}}
 
-    codes = sorted({normalize_symbol(s) for s in symbols if normalize_symbol(s)})
+    # 只判有价格序列的标的：组级标记（如 SECTOR:SEMICONDUCTOR）没有单一价格，
+    # 把它算进"没观测"会让缺口语义失真——那不是缺数据，是没有这只票。
+    codes = sorted(
+        {
+            c
+            for s in symbols
+            if (c := normalize_symbol(s)) and c.isdigit() and len(c) == 6
+        }
+    )
     if not codes:
         return {"state": "ok", "reason": "账本无标的，无需判定水位", "symbols": {}}
     try:
@@ -502,7 +585,18 @@ def read_water_level(symbols: Sequence[str]) -> dict:
             "last_fetch_at": (
                 fetched[code].isoformat() if fetched.get(code) is not None else None
             ),
+            "source": "semantic" if as_of.get(code) else None,
         }
+    daas_url = (os.environ.get(DAAS_MCP_URL_ENV) or DAAS_MCP_DEFAULT).strip()
+    for code, info in out.items():
+        daas = _daas_latest_as_of(code, daas_url) if daas_url else None
+        if not daas:
+            continue
+        current = str(info.get("price_as_of_max") or "")[:10]
+        if not current or daas > current:
+            info["price_as_of_max"] = daas
+            info["source"] = "channel_b_daas"
+        info["last_fetch_at"] = info.get("last_fetch_at") or daas
     return {"state": "ok", "reason": "", "symbols": out}
 
 
