@@ -153,6 +153,26 @@ def _schema_from(observations: list[dict]) -> dict:
         prop: dict[str, Any] = {}
         # 单一类型写 type 字符串；含 null 的写数组（JSON Schema 表达可空的标准写法）
         prop["type"] = types[0] if len(types) == 1 else types
+        # 样本里从未出现过值的键：类型只会是 null。把它固化成 {"type":"null"}
+        # 等于宣称"该键永远为 null"——运行时只要真给一个数就被客户端判 schema
+        # mismatch（2026-11-30 实测：summarize_information_ratio.information_ratio）。
+        # 空 schema = 接受任意值，这才是"样本没见过"的诚实表达。
+        if types == ["null"]:
+            prop.clear()
+        # 信封字段在"没有输入序列 / 没有原因"时合法为 null，而样本恰好都带值。
+        # 允许 null 是事实，不是放宽。
+        optional_null = {
+            "input_start": "string",
+            "input_end": "string",
+            "input_length": "integer",
+            "reason": "string",
+            "frequency_note": "string",
+        }
+        if key in optional_null and "type" in prop:
+            base = prop["type"]
+            bases = [base] if isinstance(base, str) else list(base)
+            if "null" not in bases:
+                prop["type"] = bases + ["null"]
         if "array" in types:
             # 元素里的 null **不能丢**：warmup 区与样本不足处的元素就是 null，
             # 这是本服务表达"该位置无数值"的正式方式。丢掉它会让声明与真实

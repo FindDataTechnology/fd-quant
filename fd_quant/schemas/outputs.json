@@ -231,9 +231,7 @@
         "disagreement": {
           "type": "number"
         },
-        "disagreement_note": {
-          "type": "null"
-        },
+        "disagreement_note": {},
         "disagreement_threshold": {
           "type": "number"
         },
@@ -243,15 +241,9 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "max": {
           "type": "number"
         },
@@ -336,13 +328,22 @@
           "type": "string"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "last_date": {
           "type": "string"
@@ -432,15 +433,9 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "monitorable": {
           "type": "array",
           "items": {
@@ -480,13 +475,22 @@
           "type": "string"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "is_complete": {
           "type": "boolean"
@@ -544,13 +548,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -593,13 +606,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "lower": {
           "type": "array",
@@ -667,18 +689,10 @@
         "free_cash_flow": {
           "type": "number"
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
-        "note": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
+        "note": {},
         "params": {
           "type": "object"
         },
@@ -713,13 +727,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -761,9 +784,7 @@
         "clipped_count": {
           "type": "integer"
         },
-        "clipped_peers": {
-          "type": "null"
-        },
+        "clipped_peers": {},
         "evidence": {
           "type": "array",
           "items": {
@@ -773,15 +794,9 @@
         "implied_valuation": {
           "type": "number"
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "lower_bound": {
           "type": "number"
         },
@@ -818,9 +833,7 @@
         "params": {
           "type": "object"
         },
-        "peer_names": {
-          "type": "null"
-        },
+        "peer_names": {},
         "upper_bound": {
           "type": "number"
         },
@@ -884,13 +897,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "minus_di": {
           "type": "array",
@@ -946,15 +968,9 @@
         "factors": {
           "type": "object"
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "params": {
           "type": "object"
         },
@@ -1004,15 +1020,9 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "params": {
           "type": "object"
         },
@@ -1050,13 +1060,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -1105,13 +1124,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "n_dropped": {
           "type": "integer"
@@ -1125,9 +1153,7 @@
         "r_squared": {
           "type": "number"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "residual_stdev": {
           "type": "number"
         },
@@ -1187,13 +1213,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "monotonic": {
           "type": "boolean"
@@ -1242,15 +1277,9 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "params": {
           "type": "object"
         },
@@ -1289,13 +1318,22 @@
           "type": "number"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "method": {
           "type": "string"
@@ -1351,15 +1389,9 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "interest_coverage": {
           "type": "number"
         },
@@ -1404,13 +1436,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "j": {
           "type": "array",
@@ -1463,15 +1504,9 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "params": {
           "type": "object"
         },
@@ -1534,13 +1569,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -1576,13 +1620,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -1621,15 +1674,9 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "params": {
           "type": "object"
         },
@@ -1669,13 +1716,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -1729,15 +1785,9 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "params": {
           "type": "object"
         },
@@ -1798,13 +1848,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -1858,21 +1917,15 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
         "input_range": {
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "input_start": {
-          "type": "null"
-        },
+        "input_start": {},
         "records_excluded": {
           "type": "integer"
         },
@@ -1929,15 +1982,9 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "params": {
           "type": "object"
         },
@@ -1984,13 +2031,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -2036,13 +2092,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -2113,13 +2178,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -2168,15 +2242,9 @@
             "type": "object"
           }
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "params": {
           "type": "object"
         },
@@ -2201,9 +2269,7 @@
         "wacc_basis": {
           "type": "string"
         },
-        "wacc_breakdown": {
-          "type": "null"
-        },
+        "wacc_breakdown": {},
         "warmup": {
           "type": "object"
         }
@@ -2243,9 +2309,7 @@
         "dividend_per_share": {
           "type": "number"
         },
-        "dividend_schedule": {
-          "type": "null"
-        },
+        "dividend_schedule": {},
         "evidence": {
           "type": "array",
           "items": {
@@ -2255,24 +2319,14 @@
         "growth_rate": {
           "type": "number"
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "params": {
           "type": "object"
         },
-        "pv_explicit_dividends": {
-          "type": "null"
-        },
-        "pv_terminal_value": {
-          "type": "null"
-        },
+        "pv_explicit_dividends": {},
+        "pv_terminal_value": {},
         "required_return": {
           "type": "number"
         },
@@ -2326,15 +2380,9 @@
         "horizon": {
           "type": "integer"
         },
-        "input_end": {
-          "type": "null"
-        },
-        "input_length": {
-          "type": "null"
-        },
-        "input_start": {
-          "type": "null"
-        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
         "mean": {
           "type": "number"
         },
@@ -2374,9 +2422,7 @@
         "tail_negative": {
           "type": "boolean"
         },
-        "tail_negative_note": {
-          "type": "null"
-        },
+        "tail_negative_note": {},
         "tail_negative_share": {
           "type": "number"
         },
@@ -2484,13 +2530,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "n_dropped": {
           "type": "integer"
@@ -2571,11 +2626,12 @@
               "type": "string"
             },
             "reason": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
-            "revises": {
-              "type": "null"
-            },
+            "revises": {},
             "revision_seq": {
               "type": "integer"
             },
@@ -2650,9 +2706,7 @@
             "n_same": {
               "type": "integer"
             },
-            "pack": {
-              "type": "null"
-            },
+            "pack": {},
             "same_symbol": {
               "type": "array",
               "items": {
@@ -2676,21 +2730,15 @@
                   "payload": {
                     "$ref": "https://finddatatech.cloud/schemas/rating.schema.json"
                   },
-                  "portfolio_key": {
-                    "type": "null"
-                  },
+                  "portfolio_key": {},
                   "record_kind": {
                     "type": "string"
                   },
-                  "revises": {
-                    "type": "null"
-                  },
+                  "revises": {},
                   "revision_seq": {
                     "type": "integer"
                   },
-                  "series_ref": {
-                    "type": "null"
-                  },
+                  "series_ref": {},
                   "settlement": {
                     "type": "object"
                   },
@@ -2837,13 +2885,22 @@
           "type": "number"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "n_test": {
           "type": "integer"
@@ -2857,9 +2914,7 @@
         "point_count": {
           "type": "integer"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "test_end_date": {
           "type": "string"
         },
@@ -2951,13 +3006,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "invariant": {
           "type": "string"
@@ -2977,9 +3041,7 @@
         "range_start": {
           "type": "string"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "step": {
           "type": "integer"
         },
@@ -3035,24 +3097,14 @@
     "summarize_beta": {
       "type": "object",
       "properties": {
-        "alpha": {
-          "type": "null"
-        },
+        "alpha": {},
         "as_of": {
           "type": "string"
         },
-        "benchmark_variance": {
-          "type": "null"
-        },
-        "beta": {
-          "type": "null"
-        },
-        "correlation": {
-          "type": "null"
-        },
-        "covariance": {
-          "type": "null"
-        },
+        "benchmark_variance": {},
+        "beta": {},
+        "correlation": {},
+        "covariance": {},
         "evidence": {
           "type": "array",
           "items": {
@@ -3060,13 +3112,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "observations": {
           "type": "integer"
@@ -3075,7 +3136,10 @@
           "type": "object"
         },
         "reason": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "warmup": {
           "type": "object"
@@ -3117,23 +3181,33 @@
             "type": "object"
           }
         },
-        "frequency": {
-          "type": "null"
-        },
+        "frequency": {},
         "frequency_note": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "frequency_verified": {
           "type": "boolean"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "max_drawdown": {
           "type": "number"
@@ -3144,9 +3218,7 @@
         "periods_per_year": {
           "type": "integer"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "warmup": {
           "type": "object"
         }
@@ -3195,13 +3267,22 @@
           "type": "number"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "observation_date": {
           "type": "string"
@@ -3209,9 +3290,7 @@
         "params": {
           "type": "object"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "top_n_share": {
           "type": "number"
         },
@@ -3271,13 +3350,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "max_drawdown": {
           "type": "number"
@@ -3291,9 +3379,7 @@
         "peak_value": {
           "type": "number"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "recovery_date": {
           "type": [
             "null",
@@ -3333,9 +3419,7 @@
     "summarize_information_ratio": {
       "type": "object",
       "properties": {
-        "active_return_volatility": {
-          "type": "null"
-        },
+        "active_return_volatility": {},
         "annualization_factor": {
           "type": "number"
         },
@@ -3348,30 +3432,36 @@
             "type": "object"
           }
         },
-        "frequency": {
-          "type": "null"
-        },
+        "frequency": {},
         "frequency_note": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "frequency_verified": {
           "type": "boolean"
         },
-        "information_ratio": {
-          "type": "null"
-        },
+        "information_ratio": {},
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
-        "mean_active_return": {
-          "type": "null"
-        },
+        "mean_active_return": {},
         "observations": {
           "type": "integer"
         },
@@ -3382,11 +3472,12 @@
           "type": "integer"
         },
         "reason": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
-        "tracking_error": {
-          "type": "null"
-        },
+        "tracking_error": {},
         "warmup": {
           "type": "object"
         }
@@ -3452,23 +3543,33 @@
             "type": "object"
           }
         },
-        "frequency": {
-          "type": "null"
-        },
+        "frequency": {},
         "frequency_note": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "frequency_verified": {
           "type": "boolean"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "intervals": {
           "type": "integer"
@@ -3479,9 +3580,7 @@
         "periods_per_year": {
           "type": "integer"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "total_return": {
           "type": "number"
         },
@@ -3526,23 +3625,33 @@
         "excess_volatility": {
           "type": "number"
         },
-        "frequency": {
-          "type": "null"
-        },
+        "frequency": {},
         "frequency_note": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "frequency_verified": {
           "type": "boolean"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "mean_excess_return": {
           "type": "number"
@@ -3556,9 +3665,7 @@
         "periods_per_year": {
           "type": "integer"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "risk_free": {
           "type": "number"
         },
@@ -3612,23 +3719,33 @@
             "type": "object"
           }
         },
-        "frequency": {
-          "type": "null"
-        },
+        "frequency": {},
         "frequency_note": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "frequency_verified": {
           "type": "boolean"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "mean_excess_return": {
           "type": "number"
@@ -3642,9 +3759,7 @@
         "periods_per_year": {
           "type": "integer"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "risk_free": {
           "type": "number"
         },
@@ -3698,13 +3813,22 @@
           }
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "params": {
           "type": "object"
@@ -3712,9 +3836,7 @@
         "position_count": {
           "type": "integer"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "turnover": {
           "type": "number"
         },
@@ -3756,23 +3878,33 @@
             "type": "object"
           }
         },
-        "frequency": {
-          "type": "null"
-        },
+        "frequency": {},
         "frequency_note": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "frequency_verified": {
           "type": "boolean"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "observations": {
           "type": "integer"
@@ -3786,9 +3918,7 @@
         "periods_per_year": {
           "type": "integer"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "volatility": {
           "type": "number"
         },
@@ -4014,12 +4144,8 @@
         "first_date": {
           "type": "string"
         },
-        "first_future_date": {
-          "type": "null"
-        },
-        "first_future_index": {
-          "type": "null"
-        },
+        "first_future_date": {},
+        "first_future_index": {},
         "future_points": {
           "type": "integer"
         },
@@ -4027,13 +4153,22 @@
           "type": "integer"
         },
         "input_end": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_length": {
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "input_start": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "is_monotonic": {
           "type": "boolean"
@@ -4059,9 +4194,7 @@
         "points_checked": {
           "type": "integer"
         },
-        "reason": {
-          "type": "null"
-        },
+        "reason": {},
         "requested_as_of": {
           "type": "string"
         },
@@ -4074,9 +4207,7 @@
         "warmup": {
           "type": "object"
         },
-        "window_invariant": {
-          "type": "null"
-        }
+        "window_invariant": {}
       },
       "required": [
         "as_of",

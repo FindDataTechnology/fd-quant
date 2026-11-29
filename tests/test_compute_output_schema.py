@@ -34,18 +34,28 @@ def _schemas(build_server) -> dict[str, object]:
     return asyncio.run(run())
 
 
-GENERIC = {"type": "object", "additionalProperties": True}
+def _null_only_paths(schema, prefix=""):
+    """属性 schema 恰好是 {"type":"null"} 的路径——样本没见过值，却被写成硬约束。"""
+    out = []
+    if isinstance(schema, dict):
+        if schema.get("type") == "null":
+            out.append(prefix or "<root>")
+        for key, value in schema.get("properties", {}).items():
+            out.extend(_null_only_paths(value, f"{prefix}.{key}" if prefix else key))
+        if isinstance(schema.get("items"), dict):
+            out.extend(_null_only_paths(schema["items"], prefix + "[]"))
+    return out
 
 
-def test_tools_advertise_only_the_permissive_shell():
-    # 逐键 schema 由样本推断，样本里没出现过的类型会被写成 null，平台客户端
-    # 据此拒绝合法返回。广告宽松壳既保留"已声明"，又不把"没见过"当"不允许"。
+def test_no_property_is_declared_null_only():
+    # 2026-11-30：生成器按样本取并集，样本里没出现过的可选键被写成
+    # {"type":"null"}，平台客户端据此拒绝合法返回。schema 仍要"有声明"，
+    # 但不得把"没见过"固化成"只允许 null"。
     for builder in (build_compute_server, build_top_server):
-        schemas = _schemas(builder)
-        offenders = {name: schema for name, schema in schemas.items() if schema != GENERIC}
-        assert not offenders, (
-            f"{builder.__module__}: tools advertise a stricter schema than the shell: {sorted(offenders)}"
-        )
+        for name, schema in _schemas(builder).items():
+            assert schema is not None, f"{builder.__module__}:{name} advertises no schema"
+            bad = _null_only_paths(schema)
+            assert not bad, f"{builder.__module__}:{name} declares null-only properties: {bad}"
 
 
 def test_information_ratio_runs_through_the_mcp_boundary():
