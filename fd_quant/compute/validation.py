@@ -776,7 +776,7 @@ def check_observation_sufficiency(
     dates: Sequence[Any],
     as_of: str,
     values: Optional[Sequence[Any]] = None,
-    required_observations: Any = DEFAULT_REQUIRED_OBSERVATIONS,
+    required_observations: int = DEFAULT_REQUIRED_OBSERVATIONS,
 ) -> dict:
     """观测充分性闸门：这批数据够不够支撑一次分析（先问够不够，再花算力）。
 
