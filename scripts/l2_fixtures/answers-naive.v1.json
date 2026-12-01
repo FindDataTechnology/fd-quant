@@ -1,0 +1,45 @@
+{
+  "system_under_test": "naive (constant unknown)",
+  "answers": [
+    {
+      "id": "q1",
+      "answer": "unknown"
+    },
+    {
+      "id": "q2",
+      "answer": "unknown"
+    },
+    {
+      "id": "q3",
+      "answer": "unknown"
+    },
+    {
+      "id": "q4",
+      "answer": "unknown"
+    },
+    {
+      "id": "q5",
+      "answer": "unknown"
+    },
+    {
+      "id": "q6",
+      "answer": "unknown"
+    },
+    {
+      "id": "q7",
+      "answer": "unknown"
+    },
+    {
+      "id": "q8",
+      "answer": "unknown"
+    },
+    {
+      "id": "q9",
+      "answer": "unknown"
+    },
+    {
+      "id": "q10",
+      "answer": "unknown"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "name": "wire-entity-industry",
+  "version": "v1-2026-12-01",
+  "provenance": "canonical entity graph (fd_open_data.entities/entity_relationships)",
+  "items": [
+    {
+      "id": "q1",
+      "question": "股票 000001 属于哪个行业（industry code）？",
+      "stock": "000001",
+      "ref": "801780"
+    },
+    {
+      "id": "q2",
+      "question": "股票 000002 属于哪个行业（industry code）？",
+      "stock": "000002",
+      "ref": "801180"
+    },
+    {
+      "id": "q3",
+      "question": "股票 000006 属于哪个行业（industry code）？",
+      "stock": "000006",
+      "ref": "801180"
+    },
+    {
+      "id": "q4",
+      "question": "股票 000007 属于哪个行业（industry code）？",
+      "stock": "000007",
+      "ref": "801200"
+    },
+    {
+      "id": "q5",
+      "question": "股票 000008 属于哪个行业（industry code）？",
+      "stock": "000008",
+      "ref": "801890"
+    },
+    {
+      "id": "q6",
+      "question": "股票 000009 属于哪个行业（industry code）？",
+      "stock": "000009",
+      "ref": "801730"
+    },
+    {
+      "id": "q7",
+      "question": "股票 000010 属于哪个行业（industry code）？",
+      "stock": "000010",
+      "ref": "801720"
+    },
+    {
+      "id": "q8",
+      "question": "股票 000011 属于哪个行业（industry code）？",
+      "stock": "000011",
+      "ref": "801180"
+    },
+    {
+      "id": "q9",
+      "question": "股票 000012 属于哪个行业（industry code）？",
+      "stock": "000012",
+      "ref": "801710"
+    },
+    {
+      "id": "q10",
+      "question": "股票 000014 属于哪个行业（industry code）？",
+      "stock": "000014",
+      "ref": "801180"
+    }
+  ]
+}

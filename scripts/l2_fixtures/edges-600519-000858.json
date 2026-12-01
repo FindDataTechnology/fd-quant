@@ -1,0 +1,16 @@
+[
+  {
+    "source": "600519",
+    "relation": "belongs_to",
+    "target": "801120",
+    "provenance": "entity_graph:entity_relationships#600519->801120",
+    "as_of": "2026-12-01"
+  },
+  {
+    "source": "000858",
+    "relation": "belongs_to",
+    "target": "801120",
+    "provenance": "entity_graph:entity_relationships#000858->801120",
+    "as_of": "2026-12-01"
+  }
+]

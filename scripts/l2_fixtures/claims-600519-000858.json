@@ -1,0 +1,23 @@
+[
+  {
+    "id": "c1",
+    "subject": "600519",
+    "relation": "belongs_to",
+    "object": "801120",
+    "target": "801120"
+  },
+  {
+    "id": "c2",
+    "subject": "000858",
+    "relation": "belongs_to",
+    "object": "801120",
+    "target": "801120"
+  },
+  {
+    "id": "c3",
+    "subject": "600519",
+    "relation": "belongs_to",
+    "object": "801780",
+    "target": "801780"
+  }
+]

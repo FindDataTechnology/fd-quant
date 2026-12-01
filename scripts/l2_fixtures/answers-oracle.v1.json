@@ -1,0 +1,45 @@
+{
+  "system_under_test": "oracle (canonical lookup)",
+  "answers": [
+    {
+      "id": "q1",
+      "answer": "801780"
+    },
+    {
+      "id": "q2",
+      "answer": "801180"
+    },
+    {
+      "id": "q3",
+      "answer": "801180"
+    },
+    {
+      "id": "q4",
+      "answer": "801200"
+    },
+    {
+      "id": "q5",
+      "answer": "801890"
+    },
+    {
+      "id": "q6",
+      "answer": "801730"
+    },
+    {
+      "id": "q7",
+      "answer": "801720"
+    },
+    {
+      "id": "q8",
+      "answer": "801180"
+    },
+    {
+      "id": "q9",
+      "answer": "801710"
+    },
+    {
+      "id": "q10",
+      "answer": "801180"
+    }
+  ]
+}
