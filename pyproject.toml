@@ -4,7 +4,6 @@ version = "0.1.0"
 description = "寻数·柏讯量化能力线：先立契约（Rating / TargetWeights），后接计算面"
 requires-python = ">=3.11"
 dependencies = [
-    "fd-open-data-protocol>=0.5.3",
     "jsonschema>=4.20",
     "numpy>=1.26",
 ]
