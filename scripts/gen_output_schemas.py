@@ -50,7 +50,7 @@ VARIANTS = ((400, 301), (120, 911), (700, 77))
 SNAPSHOT_FAMILIES = ("technical", "portfolio", "fundamental", "valuation",
                      "regime", "factor", "validation",
                      # 决策一致性族：两个快照型工具，SAMPLES 在各自族模块里。
-                     "consistency", "premise_watch")
+                     "consistency", "premise_watch", "options")
 
 
 def _json_type(value: Any) -> str:

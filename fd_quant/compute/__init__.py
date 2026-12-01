@@ -33,6 +33,7 @@ GROUP_LEVELS: dict[str, str] = {
     "factor_statistics": "commercial",
     "validation": "commercial",
     "decision_consistency": "commercial",
+    "options_operators": "commercial",
 }
 
 
@@ -85,6 +86,7 @@ _MODULES = (
     # 还可监控"——判据不同，混在一组会让族描述失真。
     ".consistency",
     ".premise_watch",
+    ".options",
 )
 
 #: 允许缺失的族（并行开发期：模块尚未落地时注册中心仍可 import）。

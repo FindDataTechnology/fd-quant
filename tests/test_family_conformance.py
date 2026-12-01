@@ -39,7 +39,7 @@ _FAMILY_MODULES = ("technical", "portfolio", "fundamental", "valuation",
                    "regime", "factor", "validation",
                    # 决策一致性族（add-decision-consistency-and-premise-watch）：
                    # 两个快照型工具，SAMPLES 各自声明在族模块里。
-                   "consistency", "premise_watch")
+                   "consistency", "premise_watch", "options")
 
 #: 形如 Mapping[...] / dict[str, ...] / Dict[...] 的注解 → 该工具吃快照映射输入。
 _MAPPING_HINTS = ("Mapping", "MutableMapping", "dict", "Dict")

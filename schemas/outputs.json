@@ -1662,6 +1662,117 @@
       ],
       "additionalProperties": false
     },
+    "compute_option_greeks": {
+      "type": "object",
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "delta_call": {
+          "type": "number"
+        },
+        "delta_put": {
+          "type": "number"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "gamma": {
+          "type": "number"
+        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
+        "rho_call": {
+          "type": "number"
+        },
+        "rho_put": {
+          "type": "number"
+        },
+        "theta_call": {
+          "type": "number"
+        },
+        "theta_put": {
+          "type": "number"
+        },
+        "vega": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "as_of",
+        "delta_call",
+        "delta_put",
+        "evidence",
+        "gamma",
+        "input_end",
+        "input_length",
+        "input_start",
+        "rho_call",
+        "rho_put",
+        "theta_call",
+        "theta_put",
+        "vega"
+      ],
+      "additionalProperties": false
+    },
+    "compute_option_strategy_pnl": {
+      "type": "object",
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "breakevens": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
+        "max_loss": {
+          "type": "number"
+        },
+        "max_profit": {
+          "type": "number"
+        },
+        "payoff": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "spot_points": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "as_of",
+        "breakevens",
+        "evidence",
+        "input_end",
+        "input_length",
+        "input_start",
+        "max_loss",
+        "max_profit",
+        "payoff",
+        "spot_points"
+      ],
+      "additionalProperties": false
+    },
     "compute_profitability": {
       "type": "object",
       "properties": {
@@ -2456,6 +2567,47 @@
         "tail_negative_note",
         "tail_negative_share",
         "warmup"
+      ],
+      "additionalProperties": false
+    },
+    "estimate_option_price": {
+      "type": "object",
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "call_price": {
+          "type": "number"
+        },
+        "d1": {
+          "type": "number"
+        },
+        "d2": {
+          "type": "number"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
+        "put_price": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "as_of",
+        "call_price",
+        "d1",
+        "d2",
+        "evidence",
+        "input_end",
+        "input_length",
+        "input_start",
+        "put_price"
       ],
       "additionalProperties": false
     },

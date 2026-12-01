@@ -62,7 +62,7 @@ def _kwargs_for(spec) -> dict | None:
             has_mapping = True
     if has_mapping:
         for mod_name in ("technical", "portfolio", "fundamental", "valuation",
-                         "regime", "factor", "validation"):
+                         "regime", "factor", "validation", "options"):
             try:
                 mod = importlib.import_module(f"fd_quant.compute.{mod_name}")
             except ModuleNotFoundError:
