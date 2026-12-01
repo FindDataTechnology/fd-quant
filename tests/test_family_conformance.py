@@ -328,6 +328,8 @@ def test_determinism_survives_thread_env_change():
                     kwargs[p] = [abs(x) + 0.01 for x in qd.returns(200, seed=239)]
                 elif p in ("returns", "equity", "series", "weights"):
                     kwargs[p] = qd.returns(200, seed=223)
+                elif p in ("values_a", "values_b"):
+                    kwargs[p] = qd.returns(200, seed=231)
                 elif p in ("benchmark", "benchmark_returns", "factor", "factor_values"):
                     kwargs[p] = qd.returns(200, seed=227)
                 elif p in ("forward_returns", "next_returns"):

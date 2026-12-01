@@ -34,6 +34,7 @@ GROUP_LEVELS: dict[str, str] = {
     "validation": "commercial",
     "decision_consistency": "commercial",
     "options_operators": "commercial",
+    "cointegration_operators": "commercial",
 }
 
 
@@ -87,6 +88,7 @@ _MODULES = (
     ".consistency",
     ".premise_watch",
     ".options",
+    ".cointegration",
 )
 
 #: 允许缺失的族（并行开发期：模块尚未落地时注册中心仍可 import）。

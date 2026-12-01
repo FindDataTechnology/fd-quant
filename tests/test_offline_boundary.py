@@ -85,6 +85,8 @@ def _kwargs_for(spec) -> dict | None:
             kw[pname] = d[pname]
         elif pname in ("prices", "volatility", "returns", "equity"):
             kw[pname] = qd.returns(400, seed=303)
+        elif pname in ("values_a", "values_b"):
+            kw[pname] = qd.returns(400, seed=315)
         elif pname in ("benchmark", "benchmark_returns", "factor", "factor_values"):
             kw[pname] = qd.returns(400, seed=307)
         elif pname in ("forward_returns", "next_returns"):

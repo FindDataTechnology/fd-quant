@@ -117,6 +117,8 @@ def _kwargs(spec, n: int, seed: int):
             kw[p] = d[p]
         elif p in ("prices", "volatility", "returns", "equity"):
             kw[p] = qd.returns(n, seed=seed + 2)
+        elif p in ("values_a", "values_b"):
+            kw[p] = qd.returns(n, seed=seed + (2 if p == "values_a" else 4))
         elif p in ("benchmark", "benchmark_returns", "factor", "factor_values"):
             kw[p] = qd.returns(n, seed=seed + 4)
         elif p in ("forward_returns", "next_returns"):

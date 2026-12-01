@@ -772,6 +772,90 @@
       ],
       "additionalProperties": false
     },
+    "compute_cointegration": {
+      "type": "object",
+      "properties": {
+        "adf_stat": {
+          "type": "number"
+        },
+        "as_of": {
+          "type": "string"
+        },
+        "critical_values": {
+          "type": "object"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "hedge_ratio": {
+          "type": "number"
+        },
+        "input_end": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "input_length": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "input_start": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "intercept": {
+          "type": "number"
+        },
+        "is_cointegrated_5pct": {
+          "type": "boolean"
+        },
+        "lags": {
+          "type": "integer"
+        },
+        "n": {
+          "type": "integer"
+        },
+        "nobs_adf": {
+          "type": "integer"
+        },
+        "params": {
+          "type": "object"
+        },
+        "status": {
+          "type": "string"
+        },
+        "warmup": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "adf_stat",
+        "as_of",
+        "critical_values",
+        "evidence",
+        "hedge_ratio",
+        "input_end",
+        "input_length",
+        "input_start",
+        "intercept",
+        "is_cointegrated_5pct",
+        "lags",
+        "n",
+        "nobs_adf",
+        "params",
+        "status",
+        "warmup"
+      ],
+      "additionalProperties": false
+    },
     "compute_comparable_multiples": {
       "type": "object",
       "properties": {
