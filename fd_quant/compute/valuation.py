@@ -40,6 +40,7 @@ from .base import (
     check_as_of,
     check_finite,
     check_positive_window,
+    check_range,
     deterministic_reduction,
     result_envelope,
     to_none_list,
@@ -255,11 +256,11 @@ def _resolve_discount_rate(
             f"{tool}: wacc_components debt_weight ({_n(c['debt_weight'])}) + "
             f"equity_weight ({_n(c['equity_weight'])}) must sum to 1, got {_n(weight_sum)}"
         )
-    if c["equity_beta"] < 0.0:
-        raise ComputeError(
-            f"{tool}: wacc_components['equity_beta'] must be non-negative, "
-            f"got {c['equity_beta']!r}"
-        )
+    # 范围硬边界（越界拒绝并点名字段，不 clamp）：税率是比例，成本/溢价/无风险利率非负。
+    # tax_rate 误传量纲（如 25 代 0.25）会让税后债务成本变负，却可能仍产出正 WACC。
+    check_range(c["tax_rate"], name=f"{tool}: wacc_components['tax_rate']", lo=0.0, hi=1.0)
+    for key in ("risk_free", "cost_of_debt", "equity_risk_premium", "equity_beta"):
+        check_range(c[key], name=f"{tool}: wacc_components['{key}']", lo=0.0)
     cost_of_equity = c["risk_free"] + c["equity_beta"] * c["equity_risk_premium"]
     after_tax_cost_of_debt = c["cost_of_debt"] * (1.0 - c["tax_rate"])
     equity_weighted = c["equity_weight"] * cost_of_equity

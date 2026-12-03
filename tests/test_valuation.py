@@ -221,6 +221,32 @@ def test_dcf_wacc_components_rejection_semantics():
         estimate_dcf(as_of=AS_OF, **f)
 
 
+def test_dcf_wacc_components_reject_out_of_range_naming_field():
+    """WACC 成分布范围：tax_rate 越界、负利率/溢价一律拒绝并点名字段，不 clamp。"""
+    f = {k: v for k, v in qd.dcf_inputs().items() if k != "discount_rate"}
+    good = {
+        "risk_free": 0.03, "equity_beta": 1.2, "equity_risk_premium": 0.05,
+        "cost_of_debt": 0.06, "tax_rate": 0.25, "debt_weight": 0.4, "equity_weight": 0.6,
+    }
+    # tax_rate 误传量纲（25 代 0.25）曾让税后债务成本变负；权益端够大时 WACC 仍为正，
+    # 于是悄悄产出一个像模像样的估值。这里教 equity 端压过负的债务项来复现该静默错。
+    silent = {**good, "risk_free": 0.15, "debt_weight": 0.1, "equity_weight": 0.9}
+    for tax_rate in (25, -0.1):
+        with pytest.raises(ComputeError, match="tax_rate"):
+            estimate_dcf(as_of=AS_OF,
+                         wacc_components={**silent, "tax_rate": tax_rate}, **f)
+    for field in ("cost_of_debt", "risk_free", "equity_risk_premium", "equity_beta"):
+        with pytest.raises(ComputeError, match=field):
+            estimate_dcf(as_of=AS_OF,
+                         wacc_components={**good, field: -1.0}, **f)
+    # 合法边界放行：tax_rate=0/1、非负成分恰为 0。
+    for comps in ({**good, "tax_rate": 0.0}, {**good, "tax_rate": 1.0},
+                  {**good, "cost_of_debt": 0.0}, {**good, "risk_free": 0.0},
+                  {**good, "equity_risk_premium": 0.0}, {**good, "equity_beta": 0.0}):
+        r = estimate_dcf(as_of=AS_OF, wacc_components=comps, **f)
+        assert r["wacc_basis"] == "components"
+
+
 def test_dcf_rejects_terminal_growth_at_or_above_discount_rate_naming_both():
     """永续法发散边界：g >= r 时点名两个数（不做静默截断或改算法）。"""
     f = qd.dcf_inputs()

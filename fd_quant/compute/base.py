@@ -148,6 +148,17 @@ def check_finite(value: Any, *, name: str) -> float:
     return f
 
 
+def check_range(
+    value: Any, *, name: str, lo: Optional[float] = None, hi: Optional[float] = None
+) -> float:
+    """标量范围校验：越界即拒绝并点名字段与值，绝不 clamp / 归零。"""
+    f = check_finite(value, name=name)
+    if (lo is not None and f < lo) or (hi is not None and f > hi):
+        bound = f"[{lo}, {hi}]" if hi is not None else f">= {lo}"
+        raise ComputeError(f"{name} must be {bound}, got {value!r}")
+    return f
+
+
 # ── evidence 构造 ────────────────────────────────────────────────
 
 
