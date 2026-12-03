@@ -323,6 +323,31 @@ def test_leveraged_portfolio_beta_is_two():
     assert r["correlation"] == pytest.approx(1.0, rel=1e-12)
 
 
+def test_benchmark_last_level_zero_is_rejected_not_silent_minus_one():
+    """基准末日水位为 0 → 拒绝并点名末日，而不是拿末期收益 -1.0 污染 IR/TE/beta。"""
+    ds = qd.dates(10)
+    vals = [100.0 * 1.01**i for i in range(10)]
+    bench = [100.0] * 9 + [0.0]  # 末日水位为 0：唯一作分子的水位
+    ir = summarize_information_ratio(ds, vals, bench, as_of=qd.of_dates_max(ds))
+    assert ir["information_ratio"] is None
+    assert ir["tracking_error"] is None
+    assert "benchmark" in ir["reason"] and "positive" in ir["reason"]
+    beta = summarize_beta(ds, vals, bench, as_of=qd.of_dates_max(ds))
+    assert beta["beta"] is None
+    assert "benchmark" in beta["reason"]
+
+
+def test_benchmark_last_level_positive_is_unchanged():
+    """合法全正基准（含末日）不回归：reason=None，统计正常产出。"""
+    ds = qd.dates(10)
+    vals = [100.0 * 1.01**i for i in range(10)]
+    bench = [100.0 * 1.005**i for i in range(10)]
+    r = summarize_information_ratio(ds, vals, bench, as_of=qd.of_dates_max(ds))
+    assert r["reason"] is None
+    assert r["information_ratio"] is not None
+    assert _no_inf_nan(r)
+
+
 # ── Scenario: 集中度对边界权重 ───────────────────────────────────
 
 

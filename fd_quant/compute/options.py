@@ -38,6 +38,16 @@ def _norm_pdf(x: float) -> float:
     return math.exp(-0.5 * x * x) / math.sqrt(2.0 * math.pi)
 
 
+def _discount(exponent: float, field: str) -> float:
+    """连续复利折现因子 exp(exponent)：溢出转 ComputeError 点名字段，而非未捕获崩溃。"""
+    try:
+        return math.exp(exponent)
+    except OverflowError:
+        raise ComputeError(
+            f"option[{field}] is out of range: exp({exponent:g}) overflows float64"
+        ) from None
+
+
 def _get_option(option: Any) -> tuple[float, float, float, float, float, float]:
     """校验并取出 (spot, strike, rate, vol, time_to_expiry, yield)。"""
     if not isinstance(option, Mapping):
@@ -82,8 +92,8 @@ def estimate_option_price(option: Mapping[str, float], *, as_of: str) -> dict:
     a = check_as_of(as_of)
     S, K, r, vol, t, q = _get_option(option)
     d1, d2 = _d1_d2(S, K, r, q, vol, t)
-    disc_q = math.exp(-q * t)
-    disc_r = math.exp(-r * t)
+    disc_q = _discount(-q * t, "yield")
+    disc_r = _discount(-r * t, "rate")
     call = S * disc_q * _norm_cdf(d1) - K * disc_r * _norm_cdf(d2)
     put = K * disc_r * _norm_cdf(-d2) - S * disc_q * _norm_cdf(-d1)
     b = EvidenceBuilder("estimate_option_price", a)
@@ -108,8 +118,8 @@ def compute_option_greeks(option: Mapping[str, float], *, as_of: str) -> dict:
     a = check_as_of(as_of)
     S, K, r, vol, t, q = _get_option(option)
     d1, d2 = _d1_d2(S, K, r, q, vol, t)
-    disc_q = math.exp(-q * t)
-    disc_r = math.exp(-r * t)
+    disc_q = _discount(-q * t, "yield")
+    disc_r = _discount(-r * t, "rate")
     pdf = _norm_pdf(d1)
     delta_call = disc_q * _norm_cdf(d1)
     delta_put = -disc_q * _norm_cdf(-d1)

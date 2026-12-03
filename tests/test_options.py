@@ -57,9 +57,21 @@ def test_strategy_breakeven_and_extrema():
     assert any(abs(b - 103.0) < 1e-6 for b in r["breakevens"]), r["breakevens"]
 
 
+def test_exp_overflow_is_structured_compute_error_naming_field():
+    """rate/yield 使 math.exp 溢出 → ComputeError 点名字段，而不是 OverflowError 崩溃。"""
+    with pytest.raises(ComputeError, match="rate"):
+        estimate_option_price({**OPT, "rate": -1e6, "time_to_expiry": 10.0}, as_of=A)
+    with pytest.raises(ComputeError, match="rate"):
+        compute_option_greeks({**OPT, "rate": -1e6, "time_to_expiry": 10.0}, as_of=A)
+    with pytest.raises(ComputeError, match="yield"):
+        estimate_option_price({**OPT, "yield": -1e6}, as_of=A)
+
+
 def test_rejects_bad_input():
     with pytest.raises(ComputeError, match="vol"):
         estimate_option_price({**OPT, "vol": 0.0}, as_of=A)
+    with pytest.raises(ComputeError, match="vol"):
+        estimate_option_price({**OPT, "vol": -0.2}, as_of=A)
     with pytest.raises(ComputeError, match="spot_points"):
         compute_option_strategy_pnl(
             legs=[{"type": "call", "strike": 100.0, "premium": 5.0}],

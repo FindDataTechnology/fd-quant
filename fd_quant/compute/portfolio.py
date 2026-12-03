@@ -158,25 +158,37 @@ def _benchmark_returns_or_reason(
     """基准差分 + 可操作诊断。
 
     基准与 `values` 同一比较口径（**水平**序列），故同样逐位差分。只有水位为
-    正数的那些期才能差分；首个不可差分的水位就被点名。这不是"组合缺数"，而是
-    **输入口径可疑**——若调用方传的是逐期收益序列（其"水位"会取负值），差分结果
-    无意义，诊断里直接说明并给两条出路，绝不猜测口径（猜错等于静默换定义）。
+    正数的那些期才能差分；全部水位（含末日——它只作末期收益的分子）都要求有限且
+    为正，首个非法水位就被点名。这不是"组合缺数"，而是**输入口径可疑**——若调用方
+    传的是逐期收益序列（其"水位"会取负值），差分结果无意义，诊断里直接说明并给
+    两条出路，绝不猜测口径（猜错等于静默换定义）。
     """
     rets = _simple_returns(benchmark.values)
     vals = benchmark.values
-    for i in range(len(vals) - 1):
+    last = len(vals) - 1
+    for i in range(len(vals)):
         v = float(vals[i])
         if not math.isfinite(v):
+            effect = (
+                "the final-period return is undefined"
+                if i == last
+                else "the return across it is undefined"
+            )
             return rets, (
-                f"benchmark level at {benchmark.dates[i]} (index {i}) is missing; the return "
-                f"across it is undefined, so the statistic is not computed"
+                f"benchmark level at {benchmark.dates[i]} (index {i}) is missing; {effect}, "
+                f"so the statistic is not computed"
             )
         if v <= 0.0:
+            effect = (
+                "the final-period return is undefined"
+                if i == last
+                else f"the return on {benchmark.dates[i + 1]} is undefined"
+            )
             return rets, (
                 f"benchmark level {v!r} at {benchmark.dates[i]} (index {i}) is not a positive "
-                f"NAV, so the return on {benchmark.dates[i + 1]} is undefined; pass a cumulative "
-                f"NAV / index-level series (levels are positive by construction) — a per-period "
-                f"return series cannot be differenced this way"
+                f"NAV, so {effect}; pass a cumulative NAV / index-level series (levels are "
+                f"positive by construction) — a per-period return series cannot be differenced "
+                f"this way"
             )
     return rets, None
 
@@ -935,7 +947,7 @@ def summarize_information_ratio(
 
     主动收益 = 组合简单收益 - 基准简单收益（两列都按各自水平序列逐位差分）。
     Input: dates (ISO, 严格递增), values (组合权益/NAV 水平序列, 与 dates 等长且 > 0; null 表缺失),
-      benchmark (基准**水平**序列, 与 dates 等长, 同一比较口径; 允许零/负水平, 但差分处前值为 0 → 该期缺失),
+      benchmark (基准**水平**序列, 与 dates 等长, 同一比较口径; 全部水位含末日须为正, 非正/缺失 → null + 原因),
       as_of (ISO, 必填), periods_per_year (每年期数, 默认 252)。
     Returns: information_ratio (倍) / tracking_error (年化主动收益标准差, 小数) / periods_per_year /
       annualization_factor (= sqrt(periods_per_year)) / mean_active_return (每期) /
@@ -1027,7 +1039,7 @@ def summarize_beta(
 
     协方差/方差用显式循环 + `deterministic_reduction`（Kahan 从左到右），不用矩阵运算。
     Input: dates (ISO, 严格递增), values (组合权益/NAV 水平序列, 与 dates 等长且 > 0; null 表缺失),
-      benchmark (基准**水平**序列, 与 dates 等长; 允许零/负水平, 差分处前值为 0 → 该期缺失), as_of (ISO, 必填)。
+      benchmark (基准**水平**序列, 与 dates 等长; 全部水位含末日须为正, 非正/缺失 → null + 原因), as_of (ISO, 必填)。
     Returns: beta (倍; 组合与基准逐位相同 → 1.0) / alpha (每期, 小数 = 组合均值收益 - beta × 基准均值收益) /
       correlation (相关系数, [-1, 1]) / covariance 与 benchmark_variance (每期口径, ddof=1) /
       observations / reason / params / warmup / evidence。无窗口消耗, 无缺失时 warmup = 0。
