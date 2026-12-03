@@ -50,7 +50,10 @@ VARIANTS = ((400, 301), (120, 911), (700, 77))
 SNAPSHOT_FAMILIES = ("technical", "portfolio", "fundamental", "valuation",
                      "regime", "factor", "validation",
                      # 决策一致性族：两个快照型工具，SAMPLES 在各自族模块里。
-                     "consistency", "premise_watch", "options")
+                     "consistency", "premise_watch", "options",
+                     # evidence 集合并去重（add-evidence-set-merge-tool）：快照型，
+                     # SAMPLES 在族模块里。
+                     "evidence_merge")
 
 
 def _json_type(value: Any) -> str:

@@ -35,6 +35,7 @@ GROUP_LEVELS: dict[str, str] = {
     "decision_consistency": "commercial",
     "options_operators": "commercial",
     "cointegration_operators": "commercial",
+    "evidence_operators": "commercial",
 }
 
 
@@ -89,6 +90,10 @@ _MODULES = (
     ".premise_watch",
     ".options",
     ".cointegration",
+    # evidence 集合并去重（add-evidence-set-merge-tool）：多档流程的确定性去重，
+    # 与 compute_growth 等算子同属纯计算族，但判据是"多份产出之间是否自相矛盾"，
+    # 与口径校验（validation）不同组——混进去会让该族的描述失真。
+    ".evidence_merge",
 )
 
 #: 允许缺失的族（并行开发期：模块尚未落地时注册中心仍可 import）。

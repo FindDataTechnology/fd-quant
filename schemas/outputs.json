@@ -2753,6 +2753,39 @@
       ],
       "additionalProperties": false
     },
+    "merge_evidence_sets": {
+      "type": "object",
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "counts": {
+          "type": "object"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "input_end": {},
+        "input_length": {},
+        "input_start": {},
+        "renames": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "counts",
+        "evidence",
+        "input_end",
+        "input_length",
+        "input_start",
+        "renames"
+      ],
+      "additionalProperties": false
+    },
     "rank_factor_scores": {
       "type": "object",
       "properties": {

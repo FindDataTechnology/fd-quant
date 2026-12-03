@@ -23,6 +23,15 @@ from fd_quant.compute import all_tools, missing_families, tools_by_group
 from fd_quant.compute.base import ComputeError, assert_bitequal
 
 ALL = all_tools()
+
+#: evidence 原样透传的工具：它们的输出 evidence 来自被合并/校验的其它工具，
+#: 改写 source 会破坏出处可追溯性。逐项登记（不是通配），新增须写明理由。
+PASSTHROUGH_EVIDENCE: dict[str, str] = {
+    "merge_evidence_sets": (
+        "合并多份 evidence 并去重：输出的每条 evidence 都属于产出它的原工具，"
+        "把 source 改写成 merge_evidence_sets 会让调用方无法回溯到算这个数的那次调用。"
+    ),
+}
 IDS = [f"{t.group}:{t.name}" for t in ALL]
 
 
@@ -39,7 +48,9 @@ _FAMILY_MODULES = ("technical", "portfolio", "fundamental", "valuation",
                    "regime", "factor", "validation",
                    # 决策一致性族（add-decision-consistency-and-premise-watch）：
                    # 两个快照型工具，SAMPLES 各自声明在族模块里。
-                   "consistency", "premise_watch", "options")
+                   "consistency", "premise_watch", "options",
+                   # evidence 集合并去重（add-evidence-set-merge-tool）
+                   "evidence_merge")
 
 #: 形如 Mapping[...] / dict[str, ...] / Dict[...] 的注解 → 该工具吃快照映射输入。
 _MAPPING_HINTS = ("Mapping", "MutableMapping", "dict", "Dict")
@@ -151,6 +162,8 @@ def test_tool_names_are_unique_and_prefixed():
             # 结算一笔 / 取出历史"，用 compute/summarize 之类的计算面动词会名不副实。
             # 这是本测试唯一一次扩白名单（改动可见、逐动词列出，不是通配）。
             "record", "settle", "retrieve",
+            # evidence 集合并去重：动作是"把多份合成一份"，merge 是它的动词。
+            "merge",
         }, f"{n}: unexpected verb prefix"
 
 
@@ -234,6 +247,11 @@ def test_result_envelope_is_complete(spec):
         assert set(e) == {"evidence_id", "label", "value", "unit", "as_of", "source"}
         assert e["as_of"] == kw["as_of"]
         assert e["source"].startswith("fd-quant:"), e["source"]
+        if spec.name in PASSTHROUGH_EVIDENCE:
+            # 该工具的 evidence 是**别人的** evidence 原样透传（合并/去重类）：
+            # 把 source 改写成自己的工具名会毁掉"这个数出自哪里"的可追溯性，
+            # 而那正是 evidence 存在的理由。例外逐项登记，不放宽整条判据。
+            continue
         bare = spec.name.split("_", 1)[1]
         assert bare in e["source"], f"{spec.name}: source {e['source']} lacks the tool name"
 
