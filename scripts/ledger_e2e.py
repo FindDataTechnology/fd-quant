@@ -137,12 +137,14 @@ def run(db_path: Path) -> dict:
     after_revision = store.get(target["decision_id"])
     assert after_revision["payload"] == before_revision["payload"]
     assert after_revision["created_at"] == before_revision["created_at"]
+    assert after_revision["status"] == "superseded", "旧版必须退出结算口径"
     steps["2_revision"] = {
         "original_decision_id": target["decision_id"],
         "revision_decision_id": revision["decision_id"],
         "revision_seq": revision["revision_seq"],
         "revises": revision["revises"],
         "original_payload_unchanged": after_revision["payload"] == before_revision["payload"],
+        "original_status": after_revision["status"],
         "original_created_at": after_revision["created_at"],
         "revision_row_counts": store.row_counts(),
     }
@@ -189,9 +191,9 @@ def run(db_path: Path) -> dict:
 
     # ── 步骤 5：全部结算（含一次幂等重结算、一条显式基准、一条 10 日持有期）──
     settlements = []
+    # 旧版 target 已 superseded，只有 tip 可结算（tip-only 不变量）。
     plan = [
         # (decision_id, holding_days, benchmark_symbol, reflection)
-        (target["decision_id"], 5, None, "保险负债端改善兑现，资产端仍未验证；下调持有期内的仓位。"),
         (revision["decision_id"], 5, None, None),
         (recorded[0]["decision_id"], 5, None, "消费复苏兑现幅度高于预期，渠道库存是先行指标。"),
         (recorded[1]["decision_id"], 3, "000300.SS",
@@ -243,7 +245,7 @@ def run(db_path: Path) -> dict:
     assert store.row_counts()["settlements"] == len(settlements)
     steps["6_settlement_idempotent"] = {
         "created": again["created"], "reason": again["reason"],
-        "alpha_unchanged": again["alpha"] == settlements[2]["alpha"],
+        "alpha_unchanged": again["alpha"] == settlements[1]["alpha"],
         "settlements_row_count": store.row_counts()["settlements"],
     }
 

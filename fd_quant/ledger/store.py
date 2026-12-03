@@ -89,6 +89,9 @@ DEFAULT_DB_FILENAME = "fd_quant_ledger.db"
 #: 写锁等待上限（毫秒）：并发写者排队，而不是立刻 SQLITE_BUSY 失败。
 BUSY_TIMEOUT_MS = 5000
 
+#: 被修订的旧版状态：退出 pending 清单、结算与统计口径（tip-only 不变量）。
+STATUS_SUPERSEDED = "superseded"
+
 #: DDL 逐条列出（不拼成一个字符串再按 ";" 切——切分是不可靠的 SQL 解析）。
 SCHEMA_STATEMENTS: tuple[str, ...] = (
     """
@@ -113,7 +116,7 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         -- 结算时与本次传入的 ref 比对——口径不一致在 warn 下标记不可比、refuse 下拒绝。
         series_ref      TEXT,
         evidence        TEXT NOT NULL,
-        status          TEXT NOT NULL CHECK (status IN ('pending', 'settled')),
+        status          TEXT NOT NULL CHECK (status IN ('pending', 'settled', 'superseded')),
         revises         TEXT REFERENCES decisions(decision_id),
         revision_seq    INTEGER NOT NULL CHECK (revision_seq >= 0),
         created_at      TEXT NOT NULL,
@@ -743,6 +746,56 @@ def _migrate_to_gap_kinds(con: sqlite3.Connection) -> None:
     con.execute("DROP TABLE settlements_old_gap")
 
 
+def _migrate_to_superseded(con: sqlite3.Connection) -> None:
+    """给 `status` 加 superseded 并把既有「被修订的 pending 旧版」回填（幂等）。
+
+    SQLite 不能给已有表追加 CHECK，只能按新 schema 重建 decisions——与
+    `_migrate_to_gap_kinds` 同一手法。已 settled 的旧版保留结算事实（design D1），
+    由聚合的 tip 过滤排除，不被回填改写。回填是纯 UPDATE，重复执行结果不变。
+    """
+    check = "status IN ('pending', 'settled', 'superseded')"
+    row = con.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'decisions'"
+    ).fetchone()
+    if row is None:
+        return  # 新库：表还没建，SCHEMA_STATEMENTS 直接带 superseded
+    if check not in row["sql"]:
+        con.execute("ALTER TABLE decisions RENAME TO decisions_old_superseded")
+        for stmt in SCHEMA_STATEMENTS:
+            if "CREATE TABLE IF NOT EXISTS decisions" in stmt or " ON decisions" in stmt:
+                con.execute(stmt)
+        con.execute(
+            "INSERT INTO decisions (decision_id, caller, record_kind, as_of, symbol,"
+            " portfolio_key, pack, skill, payload, target_weights, series_ref, evidence,"
+            " status, revises, revision_seq, created_at, subject_kind, subject_key, action,"
+            " preconditions, settlement_spec, thesis)"
+            " SELECT decision_id, caller, record_kind, as_of, symbol, portfolio_key, pack,"
+            " skill, payload, target_weights, series_ref, evidence, status, revises,"
+            " revision_seq, created_at, subject_kind, subject_key, action, preconditions,"
+            " settlement_spec, thesis FROM decisions_old_superseded"
+        )
+        # RENAME 会把子表外键改指向旧表名；重建两张子表把引用拨回 decisions，
+        # 否则 DROP 旧表违反外键、或之后所有结算写入都指向已删的表。
+        for table in ("settlements", "portfolio_settlements"):
+            if con.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+            ).fetchone() is None:
+                continue
+            old = f"{table}_old_sup"
+            con.execute(f"ALTER TABLE {table} RENAME TO {old}")
+            for stmt in SCHEMA_STATEMENTS:
+                if f"CREATE TABLE IF NOT EXISTS {table} " in stmt:
+                    con.execute(stmt)
+            cols = ", ".join(r[1] for r in con.execute(f"PRAGMA table_info({old})"))
+            con.execute(f"INSERT INTO {table} ({cols}) SELECT {cols} FROM {old}")
+            con.execute(f"DROP TABLE {old}")
+        con.execute("DROP TABLE decisions_old_superseded")
+    con.execute(
+        "UPDATE decisions SET status = 'superseded' WHERE status = 'pending' "
+        "AND EXISTS (SELECT 1 FROM decisions r WHERE r.revises = decisions.decision_id)"
+    )
+
+
 class LedgerStore:
     """决策账本：追加式记录（幂等 + 修订）+ 到期结算 + 点内检索 + 聚合。
 
@@ -802,6 +855,7 @@ class LedgerStore:
             # 必须在 decision_v2 之后：那条迁移在旧库上会按新 schema 重建 settlements，
             # 而新 schema 已含 gap_kinds；先跑本步会让重建把刚加的列再搬一遍。
             _migrate_to_gap_kinds(con)
+            _migrate_to_superseded(con)
             for stmt in SCHEMA_STATEMENTS:
                 con.execute(stmt)
             con.execute("COMMIT")
@@ -1006,6 +1060,13 @@ class LedgerStore:
                  target_weights_json, key.get("series_ref_json"), evidence_json,
                  tip["decision_id"], int(tip["revision_seq"]) + 1, created_at, rev_thesis),
             )
+            # 旧版退出结算/统计口径：同一事务内置 superseded，已 settled 的旧版
+            # 保留结算事实（tip 过滤在聚合里），故只改 pending。
+            con.execute(
+                "UPDATE decisions SET status = 'superseded' "
+                "WHERE decision_id = ? AND status = 'pending'",
+                (tip["decision_id"],),
+            )
             return self._result(con, decision_id, created=True, reason="revision_created",
                                 revises_override=tip["decision_id"])
 
@@ -1050,6 +1111,7 @@ class LedgerStore:
                 raise UnknownDecision(
                     f"no decision {did!r} in the ledger; settle() works on a recorded decision"
                 )
+            self._require_settle_tip(con, row)
             existing = self._settlement_row(con, did)
             if existing is not None:
                 ignored = reflection is not None and reflection != existing["reflection"]
@@ -1176,6 +1238,7 @@ class LedgerStore:
                 raise UnknownDecision(
                     f"no decision {did!r} in the ledger; settle() works on a recorded decision"
                 )
+            self._require_settle_tip(con, row)
             existing = self._settlement_row(con, did)
             if existing is not None:
                 ignored = reflection is not None and reflection != existing["reflection"]
@@ -1263,6 +1326,7 @@ class LedgerStore:
                     f"no decision {did!r} in the ledger; settle_portfolio() works on a "
                     "recorded decision"
                 )
+            self._require_settle_tip(con, row)
             if row["record_kind"] != "portfolio":
                 raise LedgerError(
                     f"decision {did!r} has record_kind={row['record_kind']!r}; "
@@ -1539,6 +1603,7 @@ class LedgerStore:
         hd = check_holding_days(self.holding_days if holding_days is None else holding_days)
         ref_day = check_iso_date(today, name="today") if today else None
 
+        # status='pending' 天然排除 superseded（修订时旧版已置之）：待结算清单只有 tip。
         where = ["caller = ?", "status = 'pending'"]
         params: list[Any] = [caller]
         if pk is not None:
@@ -1700,6 +1765,20 @@ class LedgerStore:
                 f"as_of={as_of}, subject={subject}, pack={pack}, skill={skill}) in the ledger"
             )
         return row
+
+    def _require_settle_tip(self, con: sqlite3.Connection, row: sqlite3.Row) -> None:
+        """只有修订链 tip 可结算；旧版拒绝并点名 tip（不静默改指 tip）。"""
+        tip = self._tip_row(
+            con, caller=row["caller"], record_kind=row["record_kind"],
+            as_of=row["as_of"], subject=row["symbol"] or row["portfolio_key"],
+            symbol=row["symbol"], portfolio_key=row["portfolio_key"],
+            pack=row["pack"], skill=row["skill"],
+        )
+        if row["status"] == STATUS_SUPERSEDED or tip["decision_id"] != row["decision_id"]:
+            raise LedgerError(
+                f"decision {row['decision_id']!r} 已被修订，只有修订链 tip 可结算；"
+                f"请改用 tip {tip['decision_id']!r}"
+            )
 
     def _settlement_row(self, con: sqlite3.Connection,
                         decision_id: str) -> Optional[sqlite3.Row]:
@@ -1906,12 +1985,14 @@ class LedgerStore:
             "d.symbol AS symbol, d.as_of AS as_of, d.payload AS payload, d.thesis AS thesis "
             "FROM decisions d JOIN settlements s ON s.decision_id = d.decision_id "
             "WHERE d.status = 'settled' AND s.settlement_date <= ? AND d.caller = ? "
+            "AND NOT EXISTS (SELECT 1 FROM decisions r WHERE r.revises = d.decision_id) "
             "UNION ALL "
             "SELECT d.pack, d.skill, d.record_kind, p.holding_days, p.raw_return, p.alpha, "
             "'alpha_vs_benchmark' AS rule_id, NULL AS verdict, NULL AS gap_kinds, "
             "d.symbol AS symbol, d.as_of AS as_of, NULL AS payload, d.thesis AS thesis "
             "FROM decisions d JOIN portfolio_settlements p ON p.decision_id = d.decision_id "
-            "WHERE d.status = 'settled' AND p.settlement_date <= ? AND d.caller = ?",
+            "WHERE d.status = 'settled' AND p.settlement_date <= ? AND d.caller = ? "
+            "AND NOT EXISTS (SELECT 1 FROM decisions r WHERE r.revises = d.decision_id)",
             (as_of, caller, as_of, caller),
         ).fetchall()
         return [

@@ -319,13 +319,13 @@ def test_revision_creates_a_new_row_and_points_back_at_the_original(store):
     assert revised["revises"] == original["decision_id"]
     assert revised["revision_seq"] == 1
     assert revised["decision_id"] != original["decision_id"]
-    assert store.row_counts() == {"decisions": 2, "settlements": 0, "pending": 2, "settled": 0}
+    assert store.row_counts() == {"decisions": 2, "settlements": 0, "pending": 1, "settled": 0}
 
-    # 原行逐字未变（payload 与 created_at 是最容易被"就地改写"顺手改掉的两项）
+    # 业务内容逐字未变（payload 与 created_at 是最容易被"就地改写"顺手改掉的两项）
     after = store.get(original["decision_id"])
-    assert after == before
-    assert after["payload"]["side"] == "buy"
+    assert after["payload"] == before["payload"]
     assert after["created_at"] == "2025-01-06T09:00:00+00:00"
+    assert after["status"] == "superseded"   # 状态位变了，业务内容没变（tip-only 不变量）
 
 
 def test_revision_chain_is_linear_and_stale_targets_are_refused(store):
@@ -369,14 +369,18 @@ def test_revision_pointing_at_an_unknown_id_is_refused(store):
     assert store.row_counts()["decisions"] == 0
 
 
-def test_each_generation_is_settleable(store):
-    """修订链的每一代都是独立记录：可分别结算，聚合时各算一个样本。"""
+def test_only_the_revision_tip_is_settleable(store):
+    """tip-only 不变量：旧版退出结算口径，只有链末版可结算、可统计。"""
+    from fd_quant.ledger.errors import LedgerError
+
     v1 = _record(store, symbol="600519.SZ")
     v2 = _record(store, symbol="600519.SZ", side="hold", revises=v1["decision_id"])
-    for r in (v1, v2):
-        s = _settle(store, r["decision_id"], symbol="600519.SZ")
-        assert s["created"] is True
-    assert store.row_counts() == {"decisions": 2, "settlements": 2, "pending": 0, "settled": 2}
+    with pytest.raises(LedgerError, match="修订") as ei:
+        _settle(store, v1["decision_id"], symbol="600519.SZ")
+    assert v2["decision_id"] in str(ei.value)
+    s = _settle(store, v2["decision_id"], symbol="600519.SZ")
+    assert s["created"] is True
+    assert store.row_counts() == {"decisions": 2, "settlements": 1, "pending": 0, "settled": 1}
 
 
 # ── 1.5 并发安全 ────────────────────────────────────────────────

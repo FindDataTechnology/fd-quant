@@ -48,7 +48,7 @@ def test_e2e_covers_every_required_step(steps):
     assert steps["3_duplicate_refused"]["rows_unchanged"] is True
     assert steps["4_premature_refused"]["refused"] is True
     assert steps["4_premature_refused"]["missing_trading_days"] == 3
-    assert steps["5_settlements"]["count"] == 5
+    assert steps["5_settlements"]["count"] == 4
     assert steps["6_settlement_idempotent"]["created"] is False
     assert len(steps["7_point_in_time"]["cuts"]) == 3
     assert steps["8_aggregate"]["by_pack"]
