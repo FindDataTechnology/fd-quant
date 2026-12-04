@@ -235,3 +235,45 @@ def test_contract_error_carries_path():
         Rating.from_dict(_rating(side="nope"))
     assert ei.value.path == "side"
     assert ei.value.as_dict()["reason"]
+
+
+# ── 非有限数与 schema 必填对齐（2026-12-04） ────────────────────
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_weights_must_be_finite(bad):
+    """NaN/±inf 绕过 Σ≤1：NaN 与上下界比较恒 False，+inf 也过非负检查。"""
+    ev = {"evidence_id": "e1", "label": "l", "value": 1.0, "unit": None,
+          "as_of": "2026-10-16", "source": "src"}
+    for validate_fn, payload in (
+        (validate_target_weights, _tw(weights={"A": bad})),
+        (validate_target_weights, _tw(cash_floor=bad)),
+        (validate_rating, _rating(price_target=bad, target_evidence_ids=["e1"], evidence=[ev])),
+    ):
+        r = validate_fn(payload)
+        assert not r["valid"], f"{bad!r} should be refused: {r['errors']}"
+
+
+def test_rating_requires_evidence_array():
+    d = _rating()
+    d.pop("evidence")
+    r = validate_rating(d)
+    assert not r["valid"]
+    assert any(e["path"] == "evidence" for e in r["errors"])
+
+
+def test_target_weights_requires_constraints_and_evidence():
+    for key in ("constraints", "evidence"):
+        d = _tw()
+        d.pop(key)
+        r = validate_target_weights(d)
+        assert not r["valid"], key
+        assert any(e["path"] == key for e in r["errors"]), r["errors"]
+
+
+def test_evidence_id_must_be_a_non_empty_string():
+    ev = {"evidence_id": None, "label": "l", "value": 1.0, "unit": None,
+          "as_of": "2026-10-16", "source": "src"}
+    r = validate_rating(_rating(evidence=[ev]))
+    assert not r["valid"]
+    assert any(e["path"] == "evidence[0].evidence_id" for e in r["errors"])

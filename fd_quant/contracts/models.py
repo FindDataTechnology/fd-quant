@@ -122,10 +122,17 @@ def _check_evidence(d: Any, path: str) -> list[dict]:
     for k in _EVIDENCE_FIELDS:
         if k not in d:
             errs.append({"path": f"{path}.{k}", "reason": "required field missing"})
-    if isinstance(d.get("evidence_id"), str) and not d["evidence_id"]:
+    # Schema requires evidence_id to be a non-empty string; a null id is not a
+    # valid handle (there would be nothing to reference).
+    if not (isinstance(d.get("evidence_id"), str) and d["evidence_id"]):
         errs.append({"path": f"{path}.evidence_id", "reason": "must be a non-empty string"})
-    if not isinstance(d.get("evidence_id"), (str, type(None))):
-        errs.append({"path": f"{path}.evidence_id", "reason": "must be a string"})
+    if "value" in d and not (
+        isinstance(d.get("value"), (str, int, float)) and not isinstance(d.get("value"), bool)
+        or d.get("value") is None
+    ):
+        errs.append({"path": f"{path}.value", "reason": "must be a number, string or null"})
+    if "unit" in d and d.get("unit") is not None and not isinstance(d.get("unit"), str):
+        errs.append({"path": f"{path}.unit", "reason": "must be a string or null"})
     if "as_of" in d and not _is_iso_date(d.get("as_of")):
         errs.append({"path": f"{path}.as_of", "reason": "must be an ISO date (YYYY-MM-DD)"})
     if "source" in d and not (isinstance(d.get("source"), str) and d["source"]):
@@ -180,7 +187,7 @@ def check_rating(d: Any) -> list[dict]:
             "reason": f'must be "{SUPPORTED_SCHEMA_VERSION}" '
                       f"(got {d.get('schema_version')!r}); unsupported versions are rejected",
         })
-    for k in ("as_of", "subject", "side", "basis"):
+    for k in ("as_of", "subject", "side", "basis", "evidence"):
         if k not in d:
             errs.append({"path": k, "reason": "required field missing"})
     if "as_of" in d and not _is_iso_date(d.get("as_of")):
@@ -347,7 +354,7 @@ def check_target_weights(d: Any) -> list[dict]:
             "reason": f'must be "{SUPPORTED_SCHEMA_VERSION}" '
                       f"(got {d.get('schema_version')!r}); unsupported versions are rejected",
         })
-    for k in ("as_of", "universe", "weights", "cash_floor", "producer"):
+    for k in ("as_of", "universe", "weights", "cash_floor", "constraints", "evidence", "producer"):
         if k not in d:
             errs.append({"path": k, "reason": "required field missing"})
     if "as_of" in d and not _is_iso_date(d.get("as_of")):
