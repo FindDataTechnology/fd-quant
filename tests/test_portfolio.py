@@ -337,6 +337,21 @@ def test_benchmark_last_level_zero_is_rejected_not_silent_minus_one():
     assert "benchmark" in beta["reason"]
 
 
+@pytest.mark.parametrize("bad", [-100.0, float("nan")])
+def test_benchmark_last_level_negative_or_nan_is_rejected(bad):
+    """末日为负/NaN（旧实现只查前 n-1 位漏掉）→ null + reason，不出数。"""
+    ds = qd.dates(10)
+    vals = [100.0 * 1.01**i for i in range(10)]
+    bench = [100.0] * 9 + [bad]
+    ir = summarize_information_ratio(ds, vals, bench, as_of=qd.of_dates_max(ds))
+    assert ir["information_ratio"] is None
+    assert ir["tracking_error"] is None
+    assert ir["reason"] and "benchmark" in ir["reason"]
+    beta = summarize_beta(ds, vals, bench, as_of=qd.of_dates_max(ds))
+    assert beta["beta"] is None
+    assert beta["reason"] and "benchmark" in beta["reason"]
+
+
 def test_benchmark_last_level_positive_is_unchanged():
     """合法全正基准（含末日）不回归：reason=None，统计正常产出。"""
     ds = qd.dates(10)

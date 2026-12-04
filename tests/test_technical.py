@@ -231,6 +231,18 @@ def test_atr_matches_wilder_recursion():
     assert r["value"] == pytest.approx(expect, abs=1e-12, nan_ok=True)
 
 
+def test_atr_missing_prev_close_is_not_faked_as_high_low():
+    """前收缺失时 TR 必须为 null：max() 不能把 NaN 分支吞掉退化成当日 high-low。"""
+    ds = qd.dates(3)
+    high = [10.0, 12.0, 13.0]
+    low = [9.0, 11.0, 12.0]
+    close = [None, 10.5, 12.5]  # 仅 close[0] 缺失
+    r = compute_atr(ds, high, low, close, as_of=qd.as_of(3), window=1)
+    assert r["value"][0] == pytest.approx(1.0)  # tr[0] 不需前收
+    assert r["value"][1] is None  # 旧实现: 0.5（12-11），伪造
+    assert all(v is None for v in r["value"][1:])  # 递推自缺失起停住
+
+
 def test_kdj_ranges_and_j_can_exceed():
     d = qd.ohlcv(120, seed=13)
     r = compute_kdj(d["dates"], d["high"], d["low"], d["close"],

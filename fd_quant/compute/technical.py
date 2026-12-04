@@ -408,6 +408,9 @@ def _true_range(high: np.ndarray, low: np.ndarray, close: np.ndarray) -> np.ndar
         return tr
     tr[0] = high[0] - low[0]
     for i in range(1, n):
+        # max() 对 NaN 比较恒 False，会静默返回 high-low；任一必需输入缺失时显式置 NaN。
+        if not (np.isfinite(high[i]) and np.isfinite(low[i]) and np.isfinite(close[i - 1])):
+            continue
         tr[i] = max(
             high[i] - low[i],
             abs(high[i] - close[i - 1]),
