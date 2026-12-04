@@ -194,3 +194,20 @@ def test_a_wrong_declaration_is_caught_at_call_time():
     finally:
         oschemas.SCHEMA_PATH = Path(original_read.__self__)  # type: ignore[attr-defined]
         oschemas.load.cache_clear()
+
+
+def test_spearman_ic_output_matches_declared_schema(registry):
+    """spearman 多出的 ranked_* 必须在声明里（additionalProperties:false 否则误拒）。"""
+    from jsonschema import Draft202012Validator
+
+    from fd_quant.compute.factor import compute_information_coefficient
+
+    dates = [f"2026-01-{d:02d}" for d in range(1, 9)]
+    factor = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    returns = [0.1, 0.4, 0.2, 0.8, 0.5, 0.9, 0.3, 1.0]
+    result = compute_information_coefficient(
+        dates, factor, returns, dates[-1], method="spearman"
+    )
+    schema = output_schema_for("compute_information_coefficient")
+    errors = list(Draft202012Validator(schema, registry=registry).iter_errors(result))
+    assert not errors, errors[0].message

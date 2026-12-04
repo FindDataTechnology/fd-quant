@@ -1431,6 +1431,18 @@
         "params": {
           "type": "object"
         },
+        "ranked_factor": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "ranked_returns": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
         "return_caliber": {
           "type": "string"
         },

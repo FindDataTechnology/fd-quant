@@ -86,7 +86,7 @@ def _element_types(values: list) -> set[str]:
     return out
 
 
-def _kwargs(spec, n: int, seed: int):
+def _kwargs(spec, n: int, seed: int, variant: int = 0):
     """按名填充一次调用参数（与离线边界测试同一套规则）。"""
     import quantdata as qd
 
@@ -126,6 +126,10 @@ def _kwargs(spec, n: int, seed: int):
             kw[p] = qd.returns(n, seed=seed + 4)
         elif p in ("forward_returns", "next_returns"):
             kw[p] = qd.returns(n, seed=seed + 6)
+        elif p == "method":
+            # spearman 才是 ranked_factor/ranked_returns 的来源；只跑默认 pearson
+            # 会把这两个键整条漏出声明（additionalProperties:false 下即误拒）。
+            kw[p] = "spearman" if variant % 2 else "pearson"
         elif p == "weights":
             kw[p] = [0.4, 0.35, 0.25]
         elif p in ("weights_prior", "prior_weights"):
@@ -138,8 +142,8 @@ def _kwargs(spec, n: int, seed: int):
 def _observed(spec) -> list[dict]:
     """跑多组输入，返回每次的返回体（快照型工具只有一份样本）。"""
     out = []
-    for n, seed in VARIANTS:
-        kw = _kwargs(spec, n, seed)
+    for i, (n, seed) in enumerate(VARIANTS):
+        kw = _kwargs(spec, n, seed, i)
         if kw is None:
             return []
         out.append(spec.fn(**kw))
