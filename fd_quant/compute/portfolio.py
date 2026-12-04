@@ -837,17 +837,19 @@ def summarize_sortino(
     risk_free: float = 0.0,
     target: float = 0.0,
 ) -> dict:
-    """Sortino 比率：每期超额收益均值 / 下行偏差 × sqrt(periods_per_year)。
+    """Sortino 比率：(每期超额收益 - target) 的均值 / 下行偏差 × sqrt(periods_per_year)。
 
     超额 = 简单收益 - risk_free/periods_per_year（risk_free 为**年化**小数）。
     下行偏差 = sqrt(Σ min(超额 - target, 0)² / 全部期数)（target 为**每期**门槛，小数）：
     分母取**全部期数**（通行 target-downside-deviation 口径），不是只数低于门槛的那些期。
+    分子与分母同用 (超额 - target)，持续跑不赢门槛的组合得到负 Sortino。
     Input: dates (ISO, 严格递增), values (权益/NAV 水平序列, 与 dates 等长且 > 0; null 表缺失),
       as_of (ISO, 必填), periods_per_year (每年期数, 默认 252), risk_free (年化, 默认 0.0),
       target (每期门槛, 默认 0.0 = 要求每期都有正超额)。
-    Returns: sortino (倍) / risk_free 与 target (均回显, 含默认值) / periods_per_year / mean_excess_return (每期) /
-      downside_deviation (每期) / downside_observations (低于门槛的期数) / annualization_factor /
-      observations / reason / params / warmup / evidence。无窗口消耗, 无缺失时 warmup = 0。
+    Returns: sortino (倍) / risk_free 与 target (均回显, 含默认值) / periods_per_year /
+      mean_excess_return (每期, 相对 risk_free 的均值) / mean_excess_over_target (每期, 相对 target 的均值,
+      即 Sortino 分子) / downside_deviation (每期) / downside_observations (低于门槛的期数) /
+      annualization_factor / observations / reason / params / warmup / evidence。无窗口消耗, 无缺失时 warmup = 0。
       没有任何一期低于 target（下行偏差为 0）→ sortino 为 null 并报告该事实, 不返回 inf。
     """
     a = check_as_of(as_of)
@@ -878,6 +880,7 @@ def summarize_sortino(
             **freq,
             "annualization_factor": factor,
             "mean_excess_return": None,
+            "mean_excess_over_target": None,
             "downside_deviation": None,
             "downside_observations": None,
             "observations": n - 1,
@@ -900,6 +903,7 @@ def summarize_sortino(
             squared[i] = 0.0
     downside_dev = math.sqrt(deterministic_reduction(squared) / len(shortfall))
     mean_excess = _mean(excess)
+    mean_excess_over_target = _mean(shortfall)
 
     sortino: Optional[float] = None
     if downside_dev == 0.0:
@@ -909,12 +913,14 @@ def summarize_sortino(
         )
     else:
         sortino, reason = _ratio_guard(
-            mean_excess / downside_dev * factor, "Sortino ratio is not finite for this input"
+            mean_excess_over_target / downside_dev * factor,
+            "Sortino ratio is not finite for this input",
         )
 
     b.add("sortino", _num(sortino), unit="ratio", params=params)
     b.add("downside_deviation", _num(downside_dev), unit="decimal", params=params)
     b.add("mean_excess_return", _num(mean_excess), unit="decimal", params=params)
+    b.add("mean_excess_over_target", _num(mean_excess_over_target), unit="decimal", params=params)
     return result_envelope("summarize_sortino", a, s, b, {
         "sortino": _num(sortino),
         "risk_free": rf,
@@ -923,12 +929,17 @@ def summarize_sortino(
         **freq,
         "annualization_factor": factor,
         "mean_excess_return": _num(mean_excess),
+        "mean_excess_over_target": _num(mean_excess_over_target),
         "downside_deviation": _num(downside_dev),
         "downside_observations": _count(below),
         "observations": n - 1,
         "reason": reason,
         "params": params,
-        "warmup": _warmup({"sortino": sortino, "mean_excess_return": mean_excess}),
+        "warmup": _warmup({
+            "sortino": sortino,
+            "mean_excess_return": mean_excess,
+            "mean_excess_over_target": mean_excess_over_target,
+        }),
     })
 
 

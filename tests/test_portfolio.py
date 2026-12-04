@@ -231,10 +231,24 @@ def test_sortino_target_and_risk_free_are_echoed_and_match_naive():
     excess = [x - 0.02 / PPY for x in naive_returns(vals)]
     sq = [min(x - 0.0005, 0.0) ** 2 for x in excess]
     dd_dev = math.sqrt(sum(sq) / len(sq))
-    expect = naive_mean(excess) / dd_dev * math.sqrt(PPY)
+    expect = naive_mean([x - 0.0005 for x in excess]) / dd_dev * math.sqrt(PPY)
     assert r["downside_deviation"] == pytest.approx(dd_dev, rel=1e-12)
     assert r["sortino"] == pytest.approx(expect, rel=1e-12)
+    assert r["mean_excess_over_target"] == pytest.approx(
+        naive_mean([x - 0.0005 for x in excess]), rel=1e-12
+    )
     assert r["downside_observations"] == sum(1 for x in excess if x - 0.0005 < 0.0)
+
+
+def test_sortino_numerator_also_subtracts_target():
+    """每期都跑不赢 target 时 Sortino 必须为负：分子与分母同用 (excess - target)。"""
+    ds = qd.dates(12)
+    vals = [100.0 * 1.001**i for i in range(12)]  # 每期 +0.1%
+    r = summarize_sortino(ds, vals, as_of=qd.of_dates_max(ds), target=0.002)
+    assert r["downside_observations"] == 11
+    assert r["mean_excess_over_target"] == pytest.approx(-0.001, abs=1e-12)
+    assert r["sortino"] == pytest.approx(-0.001 / 0.001 * math.sqrt(PPY), rel=1e-9)
+    assert r["sortino"] < 0.0  # 旧实现: +15.87
 
 
 def test_sortino_no_downside_is_null_with_reason():

@@ -4016,6 +4016,9 @@
             "null"
           ]
         },
+        "mean_excess_over_target": {
+          "type": "number"
+        },
         "mean_excess_return": {
           "type": "number"
         },
@@ -4054,6 +4057,7 @@
         "input_end",
         "input_length",
         "input_start",
+        "mean_excess_over_target",
         "mean_excess_return",
         "observations",
         "params",

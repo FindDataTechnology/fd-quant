@@ -361,6 +361,31 @@ def test_point_as_of_declares_per_point_information_cutoff():
     assert "point_as_of" in msg and "lookahead detected" in msg
 
 
+def test_point_as_of_is_checked_against_declared_as_of_cutoff():
+    """declared_as_of 更早时，夹在 (declared, as_of] 的点也算泄漏（逐点校验用 cutoff）。"""
+    ds = qd.dates(60)
+    values = [float(i) for i in range(60)]
+    as_of, declared = ds[40], ds[20]
+    # 全部点的信息口径 <= declared（有效截止日）→ 通过
+    ok = validate_no_lookahead(
+        ds[:21], values[:21], as_of, point_as_of=[declared] * 21,
+        declared_as_of=declared,
+    )
+    assert ok["ok"] is True
+    assert ok["declared_as_of"] == declared
+    # index 5 的口径落在 (declared, as_of]，旧实现用原始 as_of 会放过
+    leaky = [declared] * 21
+    leaky[5] = ds[30]
+    with pytest.raises(ComputeError) as ei:
+        validate_no_lookahead(
+            ds[:21], values[:21], as_of, point_as_of=leaky,
+            declared_as_of=declared,
+        )
+    msg = str(ei.value)
+    assert ds[5] in msg and "index 5" in msg and ds[30] in msg
+    assert "lookahead detected" in msg
+
+
 def test_point_as_of_length_must_match():
     ds = qd.dates(10)
     with pytest.raises(ComputeError, match="point_as_of length 5 != series length 10"):

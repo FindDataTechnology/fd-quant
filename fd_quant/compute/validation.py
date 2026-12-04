@@ -512,7 +512,7 @@ def validate_no_lookahead(
     """无未来函数护栏：断言一条自称 `as_of` 口径的序列不含未来数据（只读不改写）。
 
     检查三件事（全部只读）：(1) **日期越界**——任一点晚于有效截止日即违规；(2) **泄漏点**——
-    若给了逐点信息口径日 `point_as_of`，任一点的信息口径日晚于 `as_of` 即违规（点的日期合法，
+    若给了逐点信息口径日 `point_as_of`，任一点的信息口径日晚于**有效截止日**即违规（点的日期合法，
     但它的值嵌入了只有更晚才可能知道的数据——这正是"在 as_of 时刻使用了未来数据"的可检
     形态）；(3) **窗口表**——若给了 `windows`（`split_walk_forward_windows` 的输出），逐窗
     断言其测试区间**严格晚于**训练区间（`test_start > train_end`），使调用方能用一个工具
@@ -568,7 +568,7 @@ def validate_no_lookahead(
         series = _prep_declared(dates, values, cutoff, nm)
         provided = True
     n = len(series)
-    _prep_point_as_of(series.dates, point_as_of, a, nm)
+    _prep_point_as_of(series.dates, point_as_of, cutoff, nm)
     checked_windows = _check_window_plan(windows, series.dates, nm)
 
     missing = 0
