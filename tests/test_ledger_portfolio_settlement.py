@@ -187,3 +187,105 @@ def test_zero_aligned_points_reports_missing_days(store):
     with pytest.raises(SettlementRefused) as ei:
         store.settle_portfolio(decision_id=did, legs=legs, **KW)
     assert "insufficient coverage" in str(ei.value)
+
+
+# --------------------------------------- 4.5 两个单票入口不得结算组合记录
+
+
+def test_portfolio_record_cannot_be_settled_via_price_path(store):
+    import sqlite3
+
+    did = _record(store)
+    with pytest.raises(LedgerError, match="record_kind"):
+        store.settle(
+            decision_id=did,
+            symbol_dates=DATES, symbol_prices=[10.0, 11.0, 12.0],
+            benchmark_dates=DATES, benchmark_prices=[100.0, 100.0, 101.0],
+            as_of="2026-07-02", benchmark_symbol="000300", holding_days=2,
+        )
+    assert store.get(did)["status"] == "pending"
+    con = sqlite3.connect(store.db_path)
+    assert con.execute("SELECT COUNT(*) FROM settlements").fetchone()[0] == 0
+    con.close()
+
+
+def test_portfolio_record_cannot_be_settled_via_metric_threshold(store):
+    did = _record(store)
+    with pytest.raises(LedgerError, match="record_kind"):
+        store.settle_metric_threshold(
+            decision_id=did, dates=["2026-07-02"], values=[0.45], as_of="2026-07-02")
+    assert store.get(did)["status"] == "pending"
+
+
+# --------------------------------------- 4.6 同一决策在统计里至多计一次
+
+
+def _single_record(store):
+    return store.record(
+        caller="c1", as_of="2026-06-30", symbol="A", pack="p", skill="k",
+        payload={
+            "schema_version": "1", "as_of": "2026-06-30", "subject": "A", "side": "buy",
+            "basis": "t",
+            "evidence": [{"evidence_id": "e", "label": "l", "value": 1, "unit": "u",
+                          "as_of": "2026-06-30", "source": "s"}],
+            "producer": {"pack": "p", "skill": "k"},
+        },
+    )["decision_id"]
+
+
+def _insert_stray_portfolio_row(store, did, alpha):
+    import sqlite3
+
+    con = sqlite3.connect(store.db_path)
+    con.execute(
+        "INSERT INTO portfolio_settlements (decision_id, settled_at, settlement_date,"
+        " raw_return, invested_weight, cash_weight, cash_return, benchmark_symbol,"
+        " benchmark_mapping, benchmark_return, alpha, holding_days, legs)"
+        " VALUES (?, '2026-07-02T00:00:00+00:00', '2026-07-02', ?, 0.8, 0.2, 0.0,"
+        " '000300', 'explicit', 0.01, ?, 2, '{}')",
+        (did, alpha, alpha),
+    )
+    con.execute("UPDATE decisions SET status = 'settled' WHERE decision_id = ?", (did,))
+    con.commit()
+    con.close()
+
+
+def test_stats_count_a_decision_at_most_once_when_both_tables_have_rows(store):
+    """遗留双行（单票决策同时有一条组合结算行）不得双计。"""
+    did = _single_record(store)
+    store.settle(
+        decision_id=did, symbol_dates=DATES, symbol_prices=[10.0, 11.0, 12.0],
+        benchmark_dates=DATES, benchmark_prices=[100.0, 100.0, 101.0],
+        as_of="2026-07-02", benchmark_symbol="000300", holding_days=2,
+    )
+    _insert_stray_portfolio_row(store, did, alpha=9.99)
+
+    stats = store.stats_by_pack(caller="c1", as_of="2026-07-02", packs=["p"])
+    row = next(r for r in stats["rows"] if r["record_kind"] == "single")
+    assert row["samples"] == 1, "同一 decision_id 只计一次"
+    assert row["mean_alpha"] == pytest.approx(0.19), "不得混入组合表的伪 alpha"
+    assert stats["counts"]["settled_rows_in_scope"] == 1
+
+
+def test_portfolio_stats_read_only_the_portfolio_table(store):
+    """组合决策的统计只看 portfolio_settlements，单票表的遗留行不参与。"""
+    import sqlite3
+
+    did = _record(store)
+    store.settle_portfolio(decision_id=did, legs=_legs(), **KW)
+    con = sqlite3.connect(store.db_path)
+    con.execute(
+        "INSERT INTO settlements (decision_id, settled_at, settlement_date, rule_id,"
+        " verdict, alpha, benchmark_symbol) VALUES"
+        " (?, '2026-07-02T00:00:00+00:00', '2026-07-02', 'alpha_vs_benchmark',"
+        " 'hit', 9.99, '000300')",
+        (did,),
+    )
+    con.commit()
+    con.close()
+
+    stats = store.stats_by_pack(caller="c1", as_of="2026-07-02", packs=["p"])
+    row = next(r for r in stats["rows"] if r["record_kind"] == "portfolio")
+    assert row["samples"] == 1
+    assert row["mean_alpha"] == pytest.approx(0.11)
+    assert stats["counts"]["settled_rows_in_scope"] == 1

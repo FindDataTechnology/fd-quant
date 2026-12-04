@@ -1112,6 +1112,12 @@ class LedgerStore:
                     f"no decision {did!r} in the ledger; settle() works on a recorded decision"
                 )
             self._require_settle_tip(con, row)
+            if row["record_kind"] != "single":
+                raise LedgerError(
+                    f"decision {did!r} has record_kind={row['record_kind']!r}; "
+                    "settle() only settles single-symbol records "
+                    "(use settle_portfolio() for a portfolio record)"
+                )
             existing = self._settlement_row(con, did)
             if existing is not None:
                 ignored = reflection is not None and reflection != existing["reflection"]
@@ -1181,8 +1187,8 @@ class LedgerStore:
         dates: Sequence[Any],
         values: Sequence[Any],
         as_of: str,
-        comparator: str,
-        threshold: float,
+        comparator: Optional[str] = None,
+        threshold: Optional[float] = None,
         reflection: Optional[str] = None,
         window_end: Optional[str] = None,
         now: Optional[str] = None,
@@ -1192,7 +1198,7 @@ class LedgerStore:
         与价格口径的分工：那个问"跑赢基准多少"，这个问"指标有没有达到阈值"。
         经营决策没有基准、没有成交价，只有这一种问法。
 
-        **三条不可退让**：
+        **四条不可退让**：
 
         1. 序列由**调用方传入**，账本不取数、不联网。经营指标住在客户 cell 里，
            账本只留 `metric_ref`、观测值、阈值与序列指纹——客户数据一行不出 cell。
@@ -1200,6 +1206,9 @@ class LedgerStore:
            "判断错了"，会让复盘系统性地低估一个模式的准确率，而且再也查不出来。
         3. 数据不足时**照样落一行结算**（`verdict='insufficient_data'`），不让记录停在
            `pending` 而不给原因——那会让复盘误以为"还没到期"，一直等一个永不到来的结算。
+        4. **判定依据是记录，不是调用方**：`comparator`/`threshold` 取自决策
+           `payload.expected_outcome`；调用方传值只作一致性校验，不一致即拒绝。
+           否则结算的是"调用方此刻的口径"，复盘看到的审计行会与决策页永久矛盾。
 
         与价格口径不同，这里**没有"持有期未满就拒结算"**：阈值结算的观察窗由
         `window_end`（或 `as_of`）界定，窗未走完就如实记 `insufficient_data`。
@@ -1208,12 +1217,13 @@ class LedgerStore:
         a = check_iso_date(as_of, name="as_of")
         did = self._require_text(decision_id, name="decision_id")
         settled_at = now if now is not None else _utc_now()
-        if comparator not in ("lt", "lte", "gt", "gte", "eq", "neq"):
+        if comparator is not None and comparator not in ("lt", "lte", "gt", "gte", "eq", "neq"):
             raise LedgerError(
                 f"comparator 非法：{comparator!r}；合法集合 "
                 "['lt', 'lte', 'gt', 'gte', 'eq', 'neq']"
             )
-        thr = _clean_float(threshold, name="threshold")
+        arg_threshold = (_clean_float(threshold, name="threshold")
+                         if threshold is not None else None)
         end = check_iso_date(window_end or a, name="window_end")
         if end > a:
             raise LedgerError(f"window_end ({end}) 晚于 as_of ({a})：不得用未来窗口结算")
@@ -1239,6 +1249,59 @@ class LedgerStore:
                     f"no decision {did!r} in the ledger; settle() works on a recorded decision"
                 )
             self._require_settle_tip(con, row)
+            if row["record_kind"] != "single":
+                raise LedgerError(
+                    f"decision {did!r} has record_kind={row['record_kind']!r}; "
+                    "settle_metric_threshold() only settles single-symbol records "
+                    "(use settle_portfolio() for a portfolio record)"
+                )
+            payload = _json_loads(row["payload"]) or {}
+            rule_id = (payload.get("settlement_rule_id")
+                       if isinstance(payload, dict) else None)
+            if rule_id != "metric_threshold":
+                raise LedgerError(
+                    f"决策 {did} 的 payload.settlement_rule_id={rule_id!r}；"
+                    "阈值结算只接受 settlement_rule_id='metric_threshold' 的记录"
+                )
+            expected = (payload.get("expected_outcome")
+                        if isinstance(payload, dict) else None)
+            if not isinstance(expected, dict):
+                raise LedgerError(
+                    f"决策 {did} 的 payload 缺少 expected_outcome 对象；"
+                    "阈值结算必须按记录口径判定"
+                )
+            rec_comparator = expected.get("comparator")
+            if rec_comparator not in ("lt", "lte", "gt", "gte", "eq", "neq"):
+                raise LedgerError(
+                    f"决策 {did} 的 expected_outcome.comparator={rec_comparator!r} 缺失或非法；"
+                    "合法集合 ['lt', 'lte', 'gt', 'gte', 'eq', 'neq']"
+                )
+            rec_threshold_raw = expected.get("threshold")
+            if (not isinstance(rec_threshold_raw, (int, float))
+                    or isinstance(rec_threshold_raw, bool)):
+                raise LedgerError(
+                    f"决策 {did} 的 expected_outcome.threshold={rec_threshold_raw!r} "
+                    "缺失或不是有限数值"
+                )
+            rec_threshold = _clean_float(rec_threshold_raw,
+                                         name="expected_outcome.threshold")
+            metric_ref = expected.get("metric_ref")
+            if not isinstance(metric_ref, str) or not metric_ref.strip():
+                raise LedgerError(
+                    f"决策 {did} 的 payload 缺少 expected_outcome.metric_ref；"
+                    "阈值结算必须知道依据哪个指标"
+                )
+            # 调用方传值只作一致性校验：宁可拒绝，也不静默改用另一套口径。
+            if comparator is not None and comparator != rec_comparator:
+                raise LedgerError(
+                    f"比较口径不一致：调用方传 comparator={comparator!r}，"
+                    f"决策记录 expected_outcome.comparator={rec_comparator!r}"
+                )
+            if arg_threshold is not None and arg_threshold != rec_threshold:
+                raise LedgerError(
+                    f"阈值不一致：调用方传 threshold={arg_threshold!r}，"
+                    f"决策记录 expected_outcome.threshold={rec_threshold!r}"
+                )
             existing = self._settlement_row(con, did)
             if existing is not None:
                 ignored = reflection is not None and reflection != existing["reflection"]
@@ -1259,30 +1322,17 @@ class LedgerStore:
                     reason = "insufficient_data"
                     gap_kinds = "metric_observation"
                 else:
-                    verdict = "hit" if _compare(observed, comparator, thr) else "miss"
+                    verdict = "hit" if _compare(observed, rec_comparator, rec_threshold) else "miss"
                     reason = "settled"
                     gap_kinds = None
 
-            # metric_ref 的真源是决策 payload 的 expected_outcome.metric_ref。
-            # 此前用 subject 兜底：subject 是"判断的对象"（门店），metric_ref 是
-            # "结算所依据的指标"——两者语义不同，兜底会把门店 id 写进指标位，
-            # 指纹对不上、复核也找不到数据源。
-            payload = _json_loads(row["payload"]) or {}
-            metric_ref = ((payload.get("expected_outcome") or {}).get("metric_ref")
-                          if isinstance(payload.get("expected_outcome"), dict)
-                          else None)
-            if not metric_ref:
-                raise LedgerError(
-                    f"决策 {did} 的 payload 缺少 expected_outcome.metric_ref；"
-                    "阈值结算必须知道依据哪个指标"
-                )
             con.execute(
                 "INSERT INTO settlements (decision_id, settled_at, settlement_date, rule_id, "
                 "verdict, metric_ref, observed_value, comparator, threshold, "
                 "series_fingerprint, reflection, gap_kinds)"
                 " VALUES (?, ?, ?, 'metric_threshold', ?, ?, ?, ?, ?, ?, ?, ?)",
                 (did, settled_at, end, verdict,
-                 metric_ref, observed, comparator, thr,
+                 metric_ref, observed, rec_comparator, rec_threshold,
                  fingerprint, reflection, gap_kinds),
             )
             con.execute("UPDATE decisions SET status = 'settled' WHERE decision_id = ?", (did,))
@@ -1974,8 +2024,8 @@ class LedgerStore:
         不是"丢掉了别的组的样本"——若在这里过滤，显式请求 `pack A` 会让已注册的
         pack B 显示 samples=0（把"没查"伪装成"没样本"）。组过滤在 `_stats_row` 里做。
         """
-        # 两类结算各在自己的表里，统计口径必须都取——否则组合记录的组会出现
-        # samples=0（"有这个组但没样本"），把"类别存在"误报成"类别没样本"。
+        # 两类结算各在自己的表里，**按决策的 record_kind 选表**：无条件 UNION ALL
+        # 会让同一 decision 在遗留双行时被计两次（samples / mean_alpha 双计）。
         # rule_id / verdict 必须一起取出来：阈值口径的结算**没有 alpha**，把它和
         # 价格口径混在同一个胜率里，那个胜率就没有主语了。portfolio_settlements 是
         # 独立的表且恒为价格口径，故补常量 'alpha_vs_benchmark'（它没有 verdict 概念）。
@@ -1985,6 +2035,7 @@ class LedgerStore:
             "d.symbol AS symbol, d.as_of AS as_of, d.payload AS payload, d.thesis AS thesis "
             "FROM decisions d JOIN settlements s ON s.decision_id = d.decision_id "
             "WHERE d.status = 'settled' AND s.settlement_date <= ? AND d.caller = ? "
+            "AND d.record_kind = 'single' "
             "AND NOT EXISTS (SELECT 1 FROM decisions r WHERE r.revises = d.decision_id) "
             "UNION ALL "
             "SELECT d.pack, d.skill, d.record_kind, p.holding_days, p.raw_return, p.alpha, "
@@ -1992,6 +2043,7 @@ class LedgerStore:
             "d.symbol AS symbol, d.as_of AS as_of, NULL AS payload, d.thesis AS thesis "
             "FROM decisions d JOIN portfolio_settlements p ON p.decision_id = d.decision_id "
             "WHERE d.status = 'settled' AND p.settlement_date <= ? AND d.caller = ? "
+            "AND d.record_kind = 'portfolio' "
             "AND NOT EXISTS (SELECT 1 FROM decisions r WHERE r.revises = d.decision_id)",
             (as_of, caller, as_of, caller),
         ).fetchall()
