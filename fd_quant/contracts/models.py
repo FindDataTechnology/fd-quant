@@ -7,6 +7,7 @@ Python 侧与 `schemas/*.json` 是同一形状的两份表达，由 tests/test_c
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import date as _date
@@ -197,8 +198,8 @@ def check_rating(d: Any) -> list[dict]:
     if conv is not None and not (isinstance(conv, (int, float)) and 0 <= float(conv) <= 1):
         errs.append({"path": "conviction", "reason": "must be a number in [0, 1] or null"})
     pt = d.get("price_target", None)
-    if pt is not None and not isinstance(pt, (int, float)):
-        errs.append({"path": "price_target", "reason": "must be a number or null"})
+    if pt is not None and not (isinstance(pt, (int, float)) and math.isfinite(float(pt))):
+        errs.append({"path": "price_target", "reason": "must be a finite number or null"})
 
     # review is an explicit state: no point target, no conviction.
     if d.get("side") == REVIEW_SIDE:
@@ -371,6 +372,11 @@ def check_target_weights(d: Any) -> list[dict]:
     for sym, w in weights.items():
         if not isinstance(w, (int, float)) or isinstance(w, bool):
             errs.append({"path": f"weights.{sym}", "reason": "must be a number"})
+            continue
+        if not math.isfinite(float(w)):
+            # NaN compares false against both bounds, so the Σ checks below
+            # would silently pass; +inf would pass the non-negative test too.
+            errs.append({"path": f"weights.{sym}", "reason": "must be a finite number"})
             continue
         if float(w) < 0:
             errs.append({"path": f"weights.{sym}", "reason": f"must be non-negative (got {w})"})
@@ -944,6 +950,9 @@ def check_portfolio_intent(d: Any) -> list[dict]:
     for sym, w in weights.items():
         if not isinstance(w, (int, float)) or isinstance(w, bool):
             errs.append({"path": f"weights.{sym}", "reason": "must be a number"})
+            continue
+        if not math.isfinite(float(w)):
+            errs.append({"path": f"weights.{sym}", "reason": "must be a finite number"})
             continue
         if float(w) < 0:
             errs.append({"path": f"weights.{sym}", "reason": f"must be non-negative (got {w})"})
