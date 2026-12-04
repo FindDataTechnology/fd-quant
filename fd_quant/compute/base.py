@@ -68,8 +68,8 @@ class Series:
         return self.dates[-1]
 
     def to_list(self) -> list[Optional[float]]:
-        """回给调用方的形态：None 表缺失/warmup，不用 NaN（JSON 不合法）。"""
-        return [None if (v is None or math.isnan(v)) else float(v) for v in self.values]
+        """回给调用方的形态：None 表缺失/warmup/±inf，不用 NaN（JSON 不合法）。"""
+        return [None if (v is None or not math.isfinite(v)) else float(v) for v in self.values]
 
 
 def check_as_of(as_of: Any) -> str:
@@ -126,9 +126,12 @@ def check_series(
             out[i] = np.nan
             continue
         try:
-            out[i] = float(v)
+            x = float(v)
         except (TypeError, ValueError):
             raise ComputeError(f"{name}: values[{i}] is not numeric: {v!r}") from None
+        # ±inf 与 null/NaN 同义：表"缺失"。保留 inf 会让每个下游聚合与 JSON 输出
+        # 中毒（json 非法），故在此收敛为 NaN。
+        out[i] = x if math.isfinite(x) else np.nan
     return Series(dates=parsed, values=out)
 
 

@@ -17,7 +17,7 @@ import json
 import pytest
 
 import quantdata as qd
-from fd_quant.compute.base import ComputeError, assert_bitequal
+from fd_quant.compute.base import ComputeError, assert_bitequal, check_series
 from fd_quant.compute.validation import (
     TOOLS,
     check_observation_sufficiency,
@@ -1142,3 +1142,23 @@ def test_new_tools_are_json_safe_and_evidence_bearing():
             r["evidence"])
         assert all(e["source"].startswith("fd-quant:") for e in r["evidence"])
         json.dumps(r, allow_nan=False)
+
+
+# ── ±inf 与 NaN 同义（2026-12-04）──────────────────────────────
+
+
+def test_check_series_treats_inf_as_missing_not_a_value():
+    ds = qd.dates(5)
+    series = check_series(ds, [1.0, float("inf"), 3.0, float("-inf"), 5.0], as_of=ds[-1])
+    assert series.to_list() == [1.0, None, 3.0, None, 5.0]
+
+
+def test_series_to_list_never_emits_non_finite():
+    import json
+
+    from fd_quant.compute.base import Series
+    import numpy as np
+
+    s = Series(dates=qd.dates(3), values=np.array([1.0, np.inf, np.nan]))
+    assert s.to_list() == [1.0, None, None]
+    json.dumps(s.to_list(), allow_nan=False)
