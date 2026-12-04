@@ -1,0 +1,32 @@
+# Pure-PR pytest gate. The full suite (incl. image build) lives in image.yml,
+# which only fires on push-to-main and needs TCR push secrets — neither fits a
+# PR gate. Here we run just the unit tests that don't need a live service:
+# `external` (marked for subprocess/port-owning tests, per repo convention) is
+# deselected.
+name: PR test
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          # server extras required: tests import the 上牌入口 (fd_quant.server)
+          pip install -e ".[test,server]"
+
+      - name: Unit tests (no external/subprocess)
+        run: python -m pytest tests -q -m "not external"
