@@ -126,11 +126,13 @@ def _check_evidence(d: Any, path: str) -> list[dict]:
     # valid handle (there would be nothing to reference).
     if not (isinstance(d.get("evidence_id"), str) and d["evidence_id"]):
         errs.append({"path": f"{path}.evidence_id", "reason": "must be a non-empty string"})
-    if "value" in d and not (
-        isinstance(d.get("value"), (str, int, float)) and not isinstance(d.get("value"), bool)
-        or d.get("value") is None
-    ):
-        errs.append({"path": f"{path}.value", "reason": "must be a number, string or null"})
+    if "value" in d:
+        val = d.get("value")
+        numeric = isinstance(val, (int, float)) and not isinstance(val, bool)
+        if numeric and not math.isfinite(float(val)):
+            errs.append({"path": f"{path}.value", "reason": "must be a finite number"})
+        elif not (numeric or isinstance(val, str) or val is None):
+            errs.append({"path": f"{path}.value", "reason": "must be a number, string or null"})
     if "unit" in d and d.get("unit") is not None and not isinstance(d.get("unit"), str):
         errs.append({"path": f"{path}.unit", "reason": "must be a string or null"})
     if "as_of" in d and not _is_iso_date(d.get("as_of")):

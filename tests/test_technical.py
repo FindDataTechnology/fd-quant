@@ -437,3 +437,19 @@ def test_evidence_carries_source_and_unique_ids():
         assert "window=14" in e["source"]
         assert e["as_of"] == a
         assert set(e) == {"evidence_id", "label", "value", "unit", "as_of", "source"}
+
+
+def test_compute_overflow_inf_is_serialised_as_null():
+    """1e308 输入使 cumsum 溢出为 inf：输出必须收敛为 null 且 JSON 合法。"""
+    import json
+
+    r = compute_sma(["2026-01-01", "2026-01-02"], [1e308, 1e308],
+                    as_of="2026-01-02", window=2)
+    assert r["value"] == [None, None]
+    json.dumps(r, allow_nan=False)
+
+
+def test_evidence_builder_maps_inf_to_null():
+    b = base.EvidenceBuilder("compute_sma", "2026-01-02")
+    b.add("x", float("inf"), unit=None, params={})
+    assert b.to_dicts()[-1]["value"] is None

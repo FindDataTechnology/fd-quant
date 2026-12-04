@@ -547,3 +547,8 @@ def test_rating_without_a_subject_is_rejected():
                      {"kind": "equal_weight", "cash_floor": 0.2},
                      as_of="2026-06-30", producer=PROD)
     assert ei.value.path == "ratings[0].subject"
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_weight_is_refused(bad):
+    assert validate_portfolio_intent(_valid(weights={"600519": bad}))["valid"] is False

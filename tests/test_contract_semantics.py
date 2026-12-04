@@ -277,3 +277,12 @@ def test_evidence_id_must_be_a_non_empty_string():
     r = validate_rating(_rating(evidence=[ev]))
     assert not r["valid"]
     assert any(e["path"] == "evidence[0].evidence_id" for e in r["errors"])
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_evidence_numeric_value_must_be_finite(bad):
+    ev = {"evidence_id": "e1", "label": "l", "value": bad, "unit": None,
+          "as_of": "2026-10-16", "source": "src"}
+    r = validate_rating(_rating(evidence=[ev]))
+    assert not r["valid"]
+    assert any(e["path"] == "evidence[0].value" for e in r["errors"])

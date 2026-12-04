@@ -46,6 +46,9 @@ ENVELOPE = ("as_of", "input_start", "input_end", "input_length", "evidence")
 #: 正是可选键的来源；只用一组输入会把可选键误标成必填。
 VARIANTS = ((400, 301), (120, 911), (700, 77))
 
+#: 带枚举参数的工具按此顺序轮转采样（VARIANTS 长度 >= 枚举数，故每个值至少出现一次）。
+METHOD_ENUM = ("pearson", "spearman")
+
 #: 快照型工具（输入是映射而非序列）只能用它自己声明的 SAMPLES，无法换种子。
 SNAPSHOT_FAMILIES = ("technical", "portfolio", "fundamental", "valuation",
                      "regime", "factor", "validation",
@@ -127,9 +130,8 @@ def _kwargs(spec, n: int, seed: int, variant: int = 0):
         elif p in ("forward_returns", "next_returns"):
             kw[p] = qd.returns(n, seed=seed + 6)
         elif p == "method":
-            # spearman 才是 ranked_factor/ranked_returns 的来源；只跑默认 pearson
-            # 会把这两个键整条漏出声明（additionalProperties:false 下即误拒）。
-            kw[p] = "spearman" if variant % 2 else "pearson"
+            # 枚举值全量出现在样本里：漏掉任一值都会让该分支独有的键不被声明。
+            kw[p] = METHOD_ENUM[variant % len(METHOD_ENUM)]
         elif p == "weights":
             kw[p] = [0.4, 0.35, 0.25]
         elif p in ("weights_prior", "prior_weights"):

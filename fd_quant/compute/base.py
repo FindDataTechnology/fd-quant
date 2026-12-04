@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import logging
 import math
 import re
 from dataclasses import dataclass
@@ -27,6 +28,8 @@ from ..contracts.models import Evidence
 #: 计算面所有工具的 source 前缀，evidence.source 形如
 #: `fd-quant:technical_indicator:atr(window=14)`。
 SOURCE_PREFIX = "fd-quant"
+
+_LOG = logging.getLogger(__name__)
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -121,6 +124,7 @@ def check_series(
             )
 
     out = np.empty(len(values), dtype=np.float64)
+    inf_dropped = 0
     for i, v in enumerate(values):
         if v is None:
             out[i] = np.nan
@@ -131,7 +135,11 @@ def check_series(
             raise ComputeError(f"{name}: values[{i}] is not numeric: {v!r}") from None
         # ±inf 与 null/NaN 同义：表"缺失"。保留 inf 会让每个下游聚合与 JSON 输出
         # 中毒（json 非法），故在此收敛为 NaN。
+        if not math.isfinite(x) and not math.isnan(x):
+            inf_dropped += 1
         out[i] = x if math.isfinite(x) else np.nan
+    if inf_dropped:
+        _LOG.warning("%s: %d infinite value(s) treated as missing", name, inf_dropped)
     return Series(dates=parsed, values=out)
 
 
@@ -239,7 +247,7 @@ def _jsonable(value: Any) -> Any:
         return int(value)
     if isinstance(value, (np.floating, float)):
         f = float(value)
-        return None if math.isnan(f) else f
+        return f if math.isfinite(f) else None
     if isinstance(value, (np.bool_,)):
         return bool(value)
     if isinstance(value, (np.ndarray, list, tuple)):
@@ -274,8 +282,8 @@ def result_envelope(
 
 
 def to_none_list(arr: np.ndarray) -> list[Optional[float]]:
-    """ndarray → JSON 安全列表（NaN → None）。"""
-    return [None if (v is None or (isinstance(v, float) and math.isnan(v))) else float(v)
+    """ndarray → JSON 安全列表（NaN/±inf → None）。"""
+    return [None if (v is None or not math.isfinite(float(v))) else float(v)
             for v in arr]
 
 
