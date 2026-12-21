@@ -415,7 +415,7 @@ def test_third_party_dependency_closure():
     data = tomllib.loads((root / "pyproject.toml").read_text())
     deps = data["project"]["dependencies"]
     allowed_prefixes = ("jsonschema", "numpy", "pandas", "scipy", "fastmcp", "mcp",
-                        "starlette", "uvicorn", "httpx-sse")
+                        "starlette", "uvicorn", "httpx-sse", "psycopg")
     for d in deps:
         base = d.split(">=")[0].split("==")[0].split("[")[0].strip().lower()
         assert base.startswith(allowed_prefixes), f"unexpected dependency: {d}"

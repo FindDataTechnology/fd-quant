@@ -112,7 +112,8 @@ def test_ledger_source_imports_only_stdlib_and_the_existing_layers():
         "argparse", "logging", "tempfile", "hashlib", "enum", "dataclasses", "inspect",
         "traceback", "subprocess", "time", "copy", "operator", "textwrap", "warnings",
     }
-    allowed = stdlib_allowed | {"fd_quant"}
+    # psycopg：SQLite→共享 PG 迁移后账本的 PG 后端驱动（见 fd_quant/ledger/db.py）。
+    allowed = stdlib_allowed | {"fd_quant", "psycopg"}
     seen: set[str] = set()
     for py in sorted(LEDGER_DIR.glob("*.py")):
         tree = ast.parse(py.read_text())
@@ -135,10 +136,11 @@ def test_ledger_source_imports_only_stdlib_and_the_existing_layers():
 def test_ledger_imports_no_network_or_llm_client():
     """禁止清单扫描：账本源码里不得出现网络 / LLM / 数据源客户端。"""
     banned = {
-        "requests", "httpx", "urllib", "socket", "aiohttp", "sqlalchemy", "psycopg",
-        "psycopg2", "pymysql", "openai", "anthropic", "litellm", "transformers", "torch",
+        "requests", "httpx", "urllib", "socket", "aiohttp", "sqlalchemy",
+        "pymysql", "openai", "anthropic", "litellm", "transformers", "torch",
         "langchain", "chromadb", "redis", "boto3", "yfinance", "akshare", "tushare",
         "pandas", "numpy",  # 账本不需要数值库：收益是标量算术，别把 BLAS 归约引进来
+        # 注：psycopg/psycopg2 已从本禁单移除——共享 PG 后端是本次迁移的 sanctioned 驱动。
     }
     hits: list[str] = []
     for py in sorted(LEDGER_DIR.glob("*.py")):
@@ -158,7 +160,8 @@ def test_no_new_third_party_dependency_was_added():
 
     data = tomllib.loads((REPO / "pyproject.toml").read_text())
     deps = data["project"]["dependencies"]
-    allowed = {"jsonschema", "numpy"}
+    # psycopg：共享 PG 后端驱动（SQLite→PG 迁移）。
+    allowed = {"jsonschema", "numpy", "psycopg"}
     for d in deps:
         base = d.split(">=")[0].split("==")[0].split("<")[0].split("[")[0].strip().lower()
         assert base in allowed, f"unexpected dependency {d!r}: the ledger adds none"

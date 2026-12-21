@@ -6,6 +6,8 @@ requires-python = ">=3.11"
 dependencies = [
     "jsonschema>=4.20",
     "numpy>=1.26",
+    # 共享 PostgreSQL 后端（FD_QUANT_PG_URI 配置时走 PG；未配置回退 SQLite）。
+    "psycopg[binary]>=3.2",
 ]
 
 # 传输层依赖单列：`fd_quant.compute` 七族模块只依赖 numpy/标准库（纯计算，

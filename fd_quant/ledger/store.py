@@ -71,6 +71,7 @@ from typing import Any, Callable, Iterator, Mapping, Optional, Sequence
 
 from ..contracts.models import ContractError, validate
 from ..caller import LEGACY
+from . import db
 from .errors import LedgerError, RevisionConflict, SettlementRefused, UnknownDecision
 from .settlement import (
     DEFAULT_BENCHMARK_MAP,
@@ -830,6 +831,8 @@ class LedgerStore:
 
     def _connect(self) -> sqlite3.Connection:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        if db.is_pg():
+            return db.connect(self.db_path)
         con = sqlite3.connect(
             str(self.db_path), timeout=self.timeout,
             isolation_level=None,  # 显式事务：BEGIN 由本层发，不靠驱动隐式开
@@ -841,6 +844,14 @@ class LedgerStore:
         return con
 
     def _init_schema(self) -> None:
+        if db.is_pg():
+            # PG schema 由 db._ensure_pg_schema 幂等建好；SQLite 旧库迁移只在 SQLite 路径跑。
+            con = self._connect()
+            try:
+                con.commit()
+            finally:
+                con.close()
+            return
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         con = self._connect()
         try:

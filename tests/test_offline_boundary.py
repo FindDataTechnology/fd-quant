@@ -152,10 +152,11 @@ def test_declared_dependencies_are_numerics_and_transport_only():
         "mcp",          # MCP 传输层
         "starlette",    # HTTP 传输
         "uvicorn",      # HTTP 传输
+        "psycopg",      # 共享 PG 后端驱动（SQLite→PG 迁移）
     }
     banned_substrings = ("openai", "anthropic", "litellm", "langchain", "llama",
                          "torch", "transformers", "akshare", "yfinance", "tushare",
-                         "sqlalchemy", "psycopg", "redis", "boto3", "chromadb")
+                         "sqlalchemy", "redis", "boto3", "chromadb")
 
     for d in deps:
         base = d.split(">=")[0].split("==")[0].split("<")[0].split("[")[0].strip().lower()
